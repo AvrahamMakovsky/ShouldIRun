@@ -33,3 +33,4 @@ test-28: abcdef123456abcdef123456abcdef123456
 test-29: abcdef123456abcdef123456abcdef123456
 test-30: abcdef123456abcdef123456abcdef123456
 MARKER: original
+APPEND-A: synthetic only
