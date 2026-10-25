@@ -42,5 +42,5 @@ replacement-37: xyz987654321xyz987654321xyz987654321
 replacement-38: xyz987654321xyz987654321xyz987654321
 replacement-39: xyz987654321xyz987654321xyz987654321
 replacement-40: xyz987654321xyz987654321xyz987654321
-END: synthetic
+END: synthetic revised
 APPEND-B: synthetic only
