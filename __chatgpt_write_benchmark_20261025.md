@@ -32,5 +32,5 @@ test-27: abcdef123456abcdef123456abcdef123456
 test-28: abcdef123456abcdef123456abcdef123456
 test-29: abcdef123456abcdef123456abcdef123456
 test-30: abcdef123456abcdef123456abcdef123456
-MARKER: original
+MARKER: edited-A
 APPEND-A: synthetic only
