@@ -1,0 +1,35 @@
+# Connector write benchmark
+
+Synthetic data only. No personal information.
+
+test-1: abcdef123456abcdef123456abcdef123456
+test-2: abcdef123456abcdef123456abcdef123456
+test-3: abcdef123456abcdef123456abcdef123456
+test-4: abcdef123456abcdef123456abcdef123456
+test-5: abcdef123456abcdef123456abcdef123456
+test-6: abcdef123456abcdef123456abcdef123456
+test-7: abcdef123456abcdef123456abcdef123456
+test-8: abcdef123456abcdef123456abcdef123456
+test-9: abcdef123456abcdef123456abcdef123456
+test-10: abcdef123456abcdef123456abcdef123456
+test-11: abcdef123456abcdef123456abcdef123456
+test-12: abcdef123456abcdef123456abcdef123456
+test-13: abcdef123456abcdef123456abcdef123456
+test-14: abcdef123456abcdef123456abcdef123456
+test-15: abcdef123456abcdef123456abcdef123456
+test-16: abcdef123456abcdef123456abcdef123456
+test-17: abcdef123456abcdef123456abcdef123456
+test-18: abcdef123456abcdef123456abcdef123456
+test-19: abcdef123456abcdef123456abcdef123456
+test-20: abcdef123456abcdef123456abcdef123456
+test-21: abcdef123456abcdef123456abcdef123456
+test-22: abcdef123456abcdef123456abcdef123456
+test-23: abcdef123456abcdef123456abcdef123456
+test-24: abcdef123456abcdef123456abcdef123456
+test-25: abcdef123456abcdef123456abcdef123456
+test-26: abcdef123456abcdef123456abcdef123456
+test-27: abcdef123456abcdef123456abcdef123456
+test-28: abcdef123456abcdef123456abcdef123456
+test-29: abcdef123456abcdef123456abcdef123456
+test-30: abcdef123456abcdef123456abcdef123456
+MARKER: original
