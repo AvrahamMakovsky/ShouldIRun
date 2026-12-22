@@ -1,0 +1,14 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.iml
+
+# APK outputs
+*.apk
+*.aab
+
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
