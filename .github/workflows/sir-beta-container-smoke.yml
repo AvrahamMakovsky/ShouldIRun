@@ -1,0 +1,49 @@
+name: ShouldIRun isolated beta container smoke
+on:
+  push:
+    branches: [sir-beta-container-smoke-20270101]
+    paths: ['.github/workflows/sir-beta-container-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.ref == 'refs/heads/sir-beta-container-smoke-20270101'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend/cache
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Unit and HTTP tests
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check osmium==4.4.0
+          .venv/bin/python -m unittest -v test_gtfs_cache test_osm_places test_public_api
+      - name: Rebuild pinned public inputs and verify data
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          curl --fail --location --max-time 150 --retry 0 https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip -o /tmp/sir-gtfs.zip
+          curl --fail --location --max-time 150 --retry 0 https://download.geofabrik.de/asia/israel-and-palestine/israel-and-palestine-261230.osm.pbf -o /tmp/sir-osm.pbf
+          echo 'ad0869ff25dcfbc21ae641983267b60cf42de2515eeebb943394b7185b6cffe0  /tmp/sir-gtfs.zip' | sha256sum -c -
+          echo '3595a86e210add188055e09dad6ddac52a08eb38e6d70d90532966d92478fa1b  /tmp/sir-osm.pbf' | sha256sum -c -
+          .venv/bin/python gtfs_cache.py /tmp/sir-gtfs.zip data/gtfs.sqlite 2026-12-30T17:39:59Z
+          .venv/bin/python osm_places.py /tmp/sir-osm.pbf data/osm.sqlite 2026-12-30
+          sha256sum data/gtfs.sqlite data/osm.sqlite > /tmp/sir-db-sha.txt
+      - name: Build and smoke-test without publishing
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -t sir-beta-smoke .
+          docker image inspect sir-beta-smoke --format 'IMAGE_ID={{.Id}} BYTES={{.Size}}'
+          docker run -d --name sir-beta-smoke --memory 512m --cpus 0.1 --read-only --env PORT=10000 -p 127.0.0.1:18082:10000 sir-beta-smoke
+          trap 'docker rm -f sir-beta-smoke >/dev/null 2>&1 || true' EXIT
+          .venv/bin/python ci/smoke_container.py
+          docker stats --no-stream --format 'MEMORY={{.MemUsage}}' sir-beta-smoke
+          sha256sum -c /tmp/sir-db-sha.txt
+          echo 'Image tested locally on included public runner; no registry push or deployment.'
