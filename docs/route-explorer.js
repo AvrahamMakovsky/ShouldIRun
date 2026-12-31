@@ -35,6 +35,40 @@ function routesFor(raw,line,day){
  return [...m.values()].sort((a,b)=>a.agency_name.localeCompare(b.agency_name)||a.route_long_name.localeCompare(b.route_long_name)||a.route_direction.localeCompare(b.route_direction)||a.route_alternative.localeCompare(b.route_alternative));
 }
 const samePerformanceRoute=(a,b)=>a.operator_ref===b.operator_ref&&a.route_mkt===b.route_mkt&&a.route_short_name===b.route_short_name&&a.route_direction===b.route_direction&&a.route_alternative===b.route_alternative;
+/* Same weekday across weeks; never pool a changed route or incomplete day. */
+function comparisonDates(day,count){
+ if(!dateOk(day)||![1,3,5].includes(count))throw Error('Invalid date or comparison period');
+ const days=Array.from({length:count},(_,i)=>new Date(Date.parse(day)-i*7*86400000).toISOString().slice(0,10));
+ if(!days.every(dateOk))throw Error('Comparison extends beyond supported historical datasets');
+ return days;
+}
+function routeForDate(raw,base,day){
+ if(!Array.isArray(raw)||raw.length>=60)throw Error('Date catalog capped or unavailable');
+ const matches=routesFor(raw,base.route_short_name,day).filter(x=>samePerformanceRoute(x,base));
+ if(matches.length!==1)throw Error('Missing or ambiguous route identity on '+day);
+ const r=matches[0];
+ if(r.line_ref!==base.line_ref||r.route_long_name!==base.route_long_name||r.agency_name!==base.agency_name)throw Error('Route identity changed on '+day);
+ return r;
+}
+function poolDays(days,requested){
+ if(!Array.isArray(days)||!Array.isArray(requested)||new Set(requested).size!==requested.length||requested.length>5)throw Error('Invalid comparison input');
+ const accepted=[],excluded=[],seen=new Set(),clusters=new Set(),hours=new Map();
+ for(const d of days){
+  if(!requested.includes(d.day)||seen.has(d.day))throw Error('Duplicate or unrequested date');
+  seen.add(d.day);
+  if(!d.p?.terminal||!d.s?.terminal||d.p.cluster===null||!d.p.counts.recorded||!d.s.returned||!d.s.hours.size){excluded.push(d.day);continue}
+  clusters.add(d.p.cluster);accepted.push(d);
+ }
+ if(clusters.size>1)throw Error('Ministry cluster changed across dates; no pooling');
+ for(const d of accepted){
+  for(const h of new Set([...d.p.hours.keys(),...d.s.hours.keys()])){
+   if(!hours.has(h))hours.set(h,{recorded:[],scheduled:[],recordedDays:0,scheduledDays:0});
+   const v=hours.get(h),rec=d.p.hours.get(h)||[],plan=d.s.hours.get(h)||[];
+   v.recorded.push(...rec);v.scheduled.push(...plan);if(rec.length)v.recordedDays++;if(plan.length)v.scheduledDays++;
+  }
+ }
+ return {hours,accepted:accepted.map(x=>x.day),excluded:[...excluded,...requested.filter(x=>!seen.has(x))]};
+}
 function performanceUrl(r,day){
  if(!dateOk(day)||!goodLine(r.route_short_name)||r.date!==day||!id(r.operator_ref)||!decimal(r.route_mkt)||!decimal(r.route_direction)||typeof r.route_alternative!=='string'||r.route_alternative.length>12)throw Error('invalid route');
  return fq(MOT,'',{resource_id:RESOURCES[day.slice(0,4)],filters:JSON.stringify({OperatorId:r.operator_ref,OperatorLineId:r.route_short_name,OfficeLineId:Number(r.route_mkt),Direction:Number(r.route_direction),LineAlternative:r.route_alternative,trip_dt:day}),fields,sort:'trip_time asc',limit:300});
@@ -83,7 +117,7 @@ async function getJson(url,signal){
  const text=await response.text();if(text.length>1000000)throw Error('Provider response exceeded bounded size');
  return JSON.parse(text);
 }
-const U={routesFor,performanceUrl,summarizePerformance,summarizeSchedule,localStamp,dateOk,median,samePerformanceRoute};
+const U={routesFor,performanceUrl,summarizePerformance,summarizeSchedule,localStamp,dateOk,median,samePerformanceRoute,comparisonDates,routeForDate,poolDays};
 if(typeof module!=='undefined'&&module.exports)module.exports=U;
 if(typeof document==='undefined')return;
 const qs=x=>document.getElementById(x);
@@ -94,7 +128,7 @@ function resetResults(){
 function resetAll(){
  generation++;if(controller)controller.abort();
  choices=[];searchCapped=false;qs('exploreSelection').hidden=true;qs('exploreRoute').textContent='';qs('exploreIdentity').textContent='';
- qs('exploreSearch').disabled=false;qs('exploreLoad').disabled=false;resetResults();
+ qs('exploreSearch').disabled=false;qs('exploreLoad').disabled=false;qs('exploreCompare').disabled=false;resetResults();
 }
 function selection(){
  const i=Number(qs('exploreRoute').value);return Number.isSafeInteger(i)&&i>=0&&i<choices.length?choices[i]:null;
@@ -124,7 +158,7 @@ async function loadDay(){
  const r=selection();resetResults();if(!r||qs('exploreLine').value.trim()!==currentLine||qs('exploreDate').value!==currentDay)return;
  if(searchCapped||choices.filter(x=>samePerformanceRoute(x,r)).length!==1){qs('exploreStatus').textContent='The catalog is capped or multiple GTFS variants share this Ministry route key; observed records cannot safely be assigned.';return}
  generation++;if(controller)controller.abort();const g=generation;controller=new AbortController();const ctl=controller;const timeout=setTimeout(()=>ctl.abort(),30000);
- qs('exploreLoad').disabled=true;qs('exploreStatus').textContent='Loading exact route/day Ministry records and GTFS timetable…';
+ qs('exploreLoad').disabled=true;qs('exploreCompare').disabled=true;qs('exploreStatus').textContent='Loading exact route/day Ministry records and GTFS timetable…';
  try{
   const settled=await Promise.allSettled([getJson(performanceUrl(r,currentDay),ctl.signal),getJson(fq(STRIDE,'/gtfs_rides/list',{gtfs_route_id:r.id,limit:300}),ctl.signal)]);
   if(g!==generation)return;
@@ -145,9 +179,44 @@ async function loadDay(){
   qs('exploreStatus').textContent=hours.size?'Historical result displayed; passenger journey and live ETA unverified.':'No valid hourly records returned; provider coverage uncertain.';
   qs('exploreResults').hidden=false;
  }catch(e){if(g===generation)qs('exploreStatus').textContent='Route-day history unavailable: '+e.message}
- finally{clearTimeout(timeout);if(g===generation)qs('exploreLoad').disabled=false}
+ finally{clearTimeout(timeout);if(g===generation){qs('exploreLoad').disabled=false;qs('exploreCompare').disabled=false}}
+}
+async function loadComparison(){
+ const base=selection();resetResults();
+ if(!base||qs('exploreLine').value.trim()!==currentLine||qs('exploreDate').value!==currentDay)return;
+ if(searchCapped||choices.filter(x=>samePerformanceRoute(x,base)).length!==1){qs('exploreStatus').textContent='Route identity is ambiguous or capped. Comparison unavailable.';return}
+ let dates;try{dates=comparisonDates(currentDay,Number(qs('exploreWeeks').value))}catch(e){qs('exploreStatus').textContent=e.message;return}
+ generation++;if(controller)controller.abort();const g=generation;controller=new AbortController();const ctl=controller;const timeout=setTimeout(()=>ctl.abort(),60000);
+ qs('exploreLoad').disabled=true;qs('exploreCompare').disabled=true;
+ const days=[],failures=[];
+ try{
+  for(const day of dates){
+   if(g!==generation)return;
+   if(ctl.signal.aborted){failures.push(day+' timed out');continue}
+   qs('exploreStatus').textContent='Checking '+day+' ('+(days.length+failures.length+1)+'/'+dates.length+')…';
+   try{
+    const r=day===currentDay?base:routeForDate(await getJson(fq(STRIDE,'/gtfs_routes/list',{date_from:day,date_to:day,route_short_name:currentLine,limit:60}),ctl.signal),base,day);
+    const [pr,sr]=await Promise.all([getJson(performanceUrl(r,day),ctl.signal),getJson(fq(STRIDE,'/gtfs_rides/list',{gtfs_route_id:r.id,limit:300}),ctl.signal)]);
+    days.push({day,p:summarizePerformance(pr,r,day),s:summarizeSchedule(sr,r,day)});
+   }catch(e){failures.push(day+' '+(e.name==='AbortError'?'timed out':e.message))}
+  }
+  if(g!==generation)return;
+  const pooled=poolDays(days,dates);
+  for(const h of [...pooled.hours.keys()].sort((a,b)=>a-b)){
+   const {recorded:rec,scheduled:plan,recordedDays:rd,scheduledDays:sd}=pooled.hours.get(h);
+   const enough=rec.length>=10&&rd>=2;
+   const values=[String(h).padStart(2,'0')+':00',plan.length?dur(median(plan))+' ('+plan.length+' / '+sd+' days)':'Unavailable',rec.length+' / '+rd+' days',enough?dur(median(rec)):'Insufficient',enough?dur(Math.min(...rec))+' – '+dur(Math.max(...rec)):'Insufficient'];
+   const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.appendChild(td)}qs('exploreRows').appendChild(tr);
+  }
+  qs('exploreCoverage').textContent=describe(base)+'. Accepted '+pooled.accepted.length+'/'+dates.length+' same-weekday dates: '+(pooled.accepted.join(', ')||'none')+'. Excluded: '+(pooled.excluded.join(', ')||'none')+'. '+(failures.join(' | '))+' Only terminal route-day results pooled. No holiday/service-change adjustment or trip-level pairing.';
+  qs('exploreStatus').textContent=pooled.hours.size?'Historical same-weekday sample displayed; not a live forecast.':'No eligible comparable days; no duration estimate.';
+  qs('exploreResults').hidden=false;
+ }catch(e){if(g===generation)qs('exploreStatus').textContent='Comparison unavailable: '+e.message}
+ finally{clearTimeout(timeout);if(g===generation){qs('exploreLoad').disabled=false;qs('exploreCompare').disabled=false}}
 }
 for(const name of ['exploreLine','exploreDate'])qs(name).addEventListener('input',()=>{resetAll();qs('exploreStatus').textContent='Selection changed. Find routes again.'});
-qs('exploreRoute').addEventListener('change',()=>{generation++;if(controller)controller.abort();qs('exploreLoad').disabled=false;showIdentity();qs('exploreStatus').textContent='Route selected. Load recorded day.'});
+qs('exploreRoute').addEventListener('change',()=>{generation++;if(controller)controller.abort();qs('exploreLoad').disabled=false;qs('exploreCompare').disabled=false;showIdentity();qs('exploreStatus').textContent='Route selected. Load recorded day.'});
+qs('exploreWeeks').addEventListener('change',()=>{generation++;if(controller)controller.abort();qs('exploreLoad').disabled=false;qs('exploreCompare').disabled=false;resetResults()});
+qs('exploreCompare').addEventListener('click',loadComparison);
 qs('exploreSearch').addEventListener('click',search);qs('exploreLoad').addEventListener('click',loadDay);
 })();
