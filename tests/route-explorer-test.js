@@ -57,3 +57,8 @@ test(()=>{const a1=mk(day);a1.p.cluster=null;const x=a.poolDays([a1,mk(week)],[d
 test(()=>{const a1=mk(day);a1.p.hours=new Map([[6,[120,180]]]);const x=a.poolDays([a1,mk(week)],[day,week]);assert.equal(x.hours.get(6).recordedDays,1);assert.equal(x.hours.get(15).recordedDays,1)});
 test(()=>{const s=fs.readFileSync('../docs/index.html','utf8');assert.match(s,/id="exploreWeeks"/);assert.match(s,/id="exploreCompare"/);assert.match(s,/≥10 recorded trips across ≥2 dates/)});
 console.log(n+' total route explorer checks including multi-week pooling');
+
+test(()=>assert.deepEqual(a.monthTypical([{day,n:6,low:60,high:120},{day:week,n:6,low:180,high:360},{day:'2026-01-25',n:10,low:5,high:600}],'2026-02'),{low:120,high:240,days:2,n:12}));
+test(()=>assert.equal(a.monthTypical([{day,n:12,low:60,high:120}],'2026-02'),null));
+test(()=>assert.equal(a.monthTypical([{day,n:4,low:60,high:120},{day:week,n:5,low:120,high:360}],'2026-02'),null));
+console.log('3 monthly sampled daily extrema checks passed');

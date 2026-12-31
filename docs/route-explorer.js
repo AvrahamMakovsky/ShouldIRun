@@ -62,12 +62,17 @@ function poolDays(days,requested){
  if(clusters.size>1)throw Error('Ministry cluster changed across dates; no pooling');
  for(const d of accepted){
   for(const h of new Set([...d.p.hours.keys(),...d.s.hours.keys()])){
-   if(!hours.has(h))hours.set(h,{recorded:[],scheduled:[],recordedDays:0,scheduledDays:0});
+   if(!hours.has(h))hours.set(h,{recorded:[],scheduled:[],recordedDays:0,scheduledDays:0,dailyBounds:[]});
    const v=hours.get(h),rec=d.p.hours.get(h)||[],plan=d.s.hours.get(h)||[];
-   v.recorded.push(...rec);v.scheduled.push(...plan);if(rec.length)v.recordedDays++;if(plan.length)v.scheduledDays++;
+   v.recorded.push(...rec);v.scheduled.push(...plan);if(rec.length){v.recordedDays++;v.dailyBounds.push({day:d.day,low:Math.min(...rec),high:Math.max(...rec),n:rec.length})}if(plan.length)v.scheduledDays++;
   }
  }
  return {hours,accepted:accepted.map(x=>x.day),excluded:[...excluded,...requested.filter(x=>!seen.has(x))]};
+}
+function monthTypical(bounds,month){
+ const samples=bounds.filter(x=>x.day.slice(0,7)===month);const n=samples.reduce((a,x)=>a+x.n,0);
+ if(samples.length<2||n<10)return null;
+ return {low:samples.reduce((a,x)=>a+x.low,0)/samples.length,high:samples.reduce((a,x)=>a+x.high,0)/samples.length,days:samples.length,n};
 }
 function performanceUrl(r,day){
  if(!dateOk(day)||!goodLine(r.route_short_name)||r.date!==day||!id(r.operator_ref)||!decimal(r.route_mkt)||!decimal(r.route_direction)||typeof r.route_alternative!=='string'||r.route_alternative.length>12)throw Error('invalid route');
@@ -117,7 +122,7 @@ async function getJson(url,signal){
  const text=await response.text();if(text.length>1000000)throw Error('Provider response exceeded bounded size');
  return JSON.parse(text);
 }
-const U={routesFor,performanceUrl,summarizePerformance,summarizeSchedule,localStamp,dateOk,median,samePerformanceRoute,comparisonDates,routeForDate,poolDays};
+const U={routesFor,performanceUrl,summarizePerformance,summarizeSchedule,localStamp,dateOk,median,samePerformanceRoute,comparisonDates,routeForDate,poolDays,monthTypical};
 if(typeof module!=='undefined'&&module.exports)module.exports=U;
 if(typeof document==='undefined')return;
 const qs=x=>document.getElementById(x);
@@ -170,7 +175,7 @@ async function loadDay(){
   for(const h of [...hours].sort((a,b)=>a-b)){
    const vals=p?.hours.get(h)||[],plan=s?.hours.get(h)||[];
    const tr=document.createElement('tr');
-   const items=[String(h).padStart(2,'0')+':00',plan.length?dur(median(plan))+' ('+plan.length+')':'Unavailable',p?String(vals.length):'Unavailable',vals.length>=3?dur(median(vals)):'Insufficient',vals.length>=3?dur(Math.min(...vals))+' – '+dur(Math.max(...vals)):'Insufficient'];
+   const items=[String(h).padStart(2,'0')+':00',plan.length?dur(median(plan))+' ('+plan.length+')':'Unavailable',p?String(vals.length):'Unavailable',vals.length>=3?dur(median(vals)):'Insufficient',vals.length>=3?dur(Math.min(...vals))+' – '+dur(Math.max(...vals)):'Insufficient','Compare weeks'];
    for(const v of items){const td=document.createElement('td');td.textContent=v;tr.appendChild(td)}qs('exploreRows').appendChild(tr);
   }
   const cover=p?'Ministry '+p.returned+'/'+p.total+' records returned; '+p.counts.recorded+' valid recorded whole-route durations, '+p.counts.missingBoth+' both timestamps absent, '+p.counts.incomplete+' incomplete, '+p.counts.invalid+' invalid, '+p.counts.duplicate+' duplicate records. Missing timestamps do not prove cancellation. '+(p.terminal?'Terminal bounded result.':'Partial: cap reached.'):'Recorded data unavailable.';
@@ -203,9 +208,9 @@ async function loadComparison(){
   if(g!==generation)return;
   const pooled=poolDays(days,dates);
   for(const h of [...pooled.hours.keys()].sort((a,b)=>a-b)){
-   const {recorded:rec,scheduled:plan,recordedDays:rd,scheduledDays:sd}=pooled.hours.get(h);
-   const enough=rec.length>=10&&rd>=2;
-   const values=[String(h).padStart(2,'0')+':00',plan.length?dur(median(plan))+' ('+plan.length+' / '+sd+' days)':'Unavailable',rec.length+' / '+rd+' days',enough?dur(median(rec)):'Insufficient',enough?dur(Math.min(...rec))+' – '+dur(Math.max(...rec)):'Insufficient'];
+   const {recorded:rec,scheduled:plan,recordedDays:rd,scheduledDays:sd,dailyBounds}=pooled.hours.get(h);
+   const enough=rec.length>=10&&rd>=2,typical=monthTypical(dailyBounds,currentDay.slice(0,7));
+   const values=[String(h).padStart(2,'0')+':00',plan.length?dur(median(plan))+' ('+plan.length+' / '+sd+' days)':'Unavailable',rec.length+' / '+rd+' days',enough?dur(median(rec)):'Insufficient',enough?dur(Math.min(...rec))+' – '+dur(Math.max(...rec)):'Insufficient',typical?dur(typical.low)+' – '+dur(typical.high)+' ('+typical.days+' dates)':'Insufficient'];
    const tr=document.createElement('tr');for(const v of values){const td=document.createElement('td');td.textContent=v;tr.appendChild(td)}qs('exploreRows').appendChild(tr);
   }
   qs('exploreCoverage').textContent=describe(base)+'. Accepted '+pooled.accepted.length+'/'+dates.length+' same-weekday dates: '+(pooled.accepted.join(', ')||'none')+'. Excluded: '+(pooled.excluded.join(', ')||'none')+'. '+(failures.join(' | '))+' Only terminal route-day results pooled. No holiday/service-change adjustment or trip-level pairing.';
@@ -219,4 +224,19 @@ qs('exploreRoute').addEventListener('change',()=>{generation++;if(controller)con
 qs('exploreWeeks').addEventListener('change',()=>{generation++;if(controller)controller.abort();qs('exploreLoad').disabled=false;qs('exploreCompare').disabled=false;resetResults()});
 qs('exploreCompare').addEventListener('click',loadComparison);
 qs('exploreSearch').addEventListener('click',search);qs('exploreLoad').addEventListener('click',loadDay);
+document.addEventListener('shouldirun:history',async event=>{
+ const r=event.detail;if(!r||!goodLine(r.line)||!id(r.operator)||!decimal(r.office)||!decimal(r.dir)||!id(r.lineRef)||typeof r.variant!=='string'||typeof r.label!=='string')return;
+ const selectedDate=Date.parse(r.day),today=localParts(Date.now()).day;
+ if(!Number.isFinite(selectedDate))return;
+ // A trip planned today or in the future is not historical evidence.
+ const day=r.day<today?r.day:new Date(selectedDate-7*86400000).toISOString().slice(0,10);
+ qs('exploreLine').value=r.line;
+ if(!dateOk(day)||day>=today){resetAll();qs('exploreStatus').textContent='Choose a supported earlier historical date for this route.';return}
+ qs('exploreDate').value=day;
+ await search();
+ if(qs('exploreLine').value!==r.line||qs('exploreDate').value!==day)return;
+ const match=choices.map((x,i)=>({x,i})).filter(({x})=>x.operator_ref===r.operator&&x.route_mkt===r.office&&x.route_direction===r.dir&&x.route_alternative===r.variant&&x.line_ref===r.lineRef&&x.route_long_name===r.label);
+ if(!searchCapped&&match.length===1){qs('exploreRoute').value=String(match[0].i);showIdentity();qs('exploreStatus').textContent='Exact historical route selected. Load a day or compare weeks.'}
+ else {qs('exploreStatus').textContent='The selected trip route could not be uniquely matched to this historical date. Choose an appropriate date and route.'}
+});
 })();

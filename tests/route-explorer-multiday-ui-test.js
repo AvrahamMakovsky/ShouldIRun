@@ -20,12 +20,12 @@ function result(url){
  assert.equal(f.OperatorId,16);assert.equal(f.OfficeLineId,11509);assert.equal(f.Direction,1);assert.equal(f.LineAlternative,'0');
  return {success:true,result:{resource_id:q.get('resource_id'),total:6,records:Array.from({length:6},(_,i)=>({OperatorId:16,ClusterId:10,OperatorLineId:'509',OfficeLineId:11509,Direction:1,LineAlternative:'0',TripId:100+i,trip_dt:d,trip_time:'15:10',bitzua_history_start_dt:d+' 15:10:00',bitzua_history_end_dt:d+(d===day?' 15:30:00':' 15:50:00')}))}};
 }
-const sandbox={document:{getElementById:k=>el[k],createElement:node},fetch:async u=>({ok:true,text:async()=>JSON.stringify(result(u))}),URL,Intl,Date,AbortController,setTimeout,clearTimeout};
+const sandbox={document:{getElementById:k=>el[k],createElement:node,addEventListener(){}},fetch:async u=>({ok:true,text:async()=>JSON.stringify(result(u))}),URL,Intl,Date,AbortController,setTimeout,clearTimeout};
 vm.runInNewContext(fs.readFileSync('../docs/route-explorer.js','utf8'),sandbox);
 (async()=>{
  await el.exploreSearch.events.click();assert.equal(el.exploreSelection.hidden,false);
  await el.exploreCompare.events.click();assert.equal(el.exploreResults.hidden,false);assert.match(el.exploreCoverage.textContent,/Accepted 2\/3/);assert.match(el.exploreCoverage.textContent,/Excluded: 2026-02-08/);
- assert.deepEqual(el.exploreRows.children[0].children.map(x=>x.textContent),['15:00','25m 0s (12 / 2 days)','12 / 2 days','30m 0s','20m 0s – 40m 0s']);
+ assert.deepEqual(el.exploreRows.children[0].children.map(x=>x.textContent),['15:00','25m 0s (12 / 2 days)','12 / 2 days','30m 0s','20m 0s – 40m 0s','30m 0s – 30m 0s (2 dates)']);
  assert.equal(el.exploreCompare.disabled,false);assert.equal(el.exploreLoad.disabled,false);
  assert.equal(calls.filter(u=>u.hostname==='data.gov.il').length,2);
  assert(!calls.some(u=>u.searchParams.get('filters')?.includes(older)));
