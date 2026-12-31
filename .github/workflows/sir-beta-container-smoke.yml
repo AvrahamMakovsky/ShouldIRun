@@ -1,4 +1,4 @@
-name: ShouldIRun isolated beta container startup diagnostic
+name: ShouldIRun native dependency startup verification
 on:
   push:
     branches: [sir-beta-container-smoke-20270101]
