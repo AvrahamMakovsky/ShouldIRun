@@ -122,6 +122,13 @@ async function getJson(url,signal){
  const text=await response.text();if(text.length>1000000)throw Error('Provider response exceeded bounded size');
  return JSON.parse(text);
 }
+let catalogSource='';
+async function catalogRoutes(line,day,signal){
+ const c=typeof globalThis.ShouldIRunCatalog==='object'?globalThis.ShouldIRunCatalog:null,valid=rows=>Array.isArray(rows)&&rows.length>0&&rows.length<60&&routesFor(rows,line,day).length===rows.length;
+ const hit=c?.get('routes',day,line,valid);if(hit){catalogSource='Device-cached dated catalog';return hit.rows}
+ const rows=await getJson(fq(STRIDE,'/gtfs_routes/list',{date_from:day,date_to:day,route_short_name:line,limit:60}),signal);
+ if(valid(rows))c?.put('routes',day,line,rows,valid);catalogSource='Fresh public catalog';return rows;
+}
 const U={routesFor,performanceUrl,summarizePerformance,summarizeSchedule,localStamp,dateOk,median,samePerformanceRoute,comparisonDates,routeForDate,poolDays,monthTypical};
 if(typeof module!=='undefined'&&module.exports)module.exports=U;
 if(typeof document==='undefined')return;
@@ -149,13 +156,13 @@ async function search(){
  currentLine=line;currentDay=day;const g=generation;controller=new AbortController();const ctl=controller;const timeout=setTimeout(()=>ctl.abort(),25000);
  qs('exploreSearch').disabled=true;qs('exploreStatus').textContent='Searching the public GTFS route catalog…';
  try{
-  const raw=await getJson(fq(STRIDE,'/gtfs_routes/list',{date_from:day,date_to:day,route_short_name:line,limit:60}),ctl.signal);
+  const raw=await catalogRoutes(line,day,ctl.signal);
   if(g!==generation)return;
   choices=routesFor(raw,line,day);searchCapped=raw.length===60;
   if(!choices.length){qs('exploreStatus').textContent='No matching verified bus routes returned for this line/date. Provider coverage may be incomplete.';return}
   const menu=qs('exploreRoute');
   choices.forEach((r,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=describe(r);menu.appendChild(o)});
-  qs('exploreSelection').hidden=false;qs('exploreStatus').textContent=choices.length+' route variants returned from '+new Set(choices.map(x=>x.operator_ref)).size+' operators'+(searchCapped?' (limited to 60 records; more may exist).':'. Choose the exact route.');showIdentity();
+  qs('exploreSelection').hidden=false;qs('exploreStatus').textContent=choices.length+' route variants returned from '+new Set(choices.map(x=>x.operator_ref)).size+' operators'+(searchCapped?' (limited to 60 records; more may exist).':'. Choose the exact route. '+catalogSource+'.');showIdentity();
  }catch(e){if(g===generation)qs('exploreStatus').textContent='Route lookup unavailable: '+(e.name==='AbortError'?'request timed out':e.message)+'. No empty-route assumption.'}
  finally{clearTimeout(timeout);if(g===generation)qs('exploreSearch').disabled=false}
 }
@@ -200,7 +207,7 @@ async function loadComparison(){
    if(ctl.signal.aborted){failures.push(day+' timed out');continue}
    qs('exploreStatus').textContent='Checking '+day+' ('+(days.length+failures.length+1)+'/'+dates.length+')…';
    try{
-    const r=day===currentDay?base:routeForDate(await getJson(fq(STRIDE,'/gtfs_routes/list',{date_from:day,date_to:day,route_short_name:currentLine,limit:60}),ctl.signal),base,day);
+    const r=day===currentDay?base:routeForDate(await catalogRoutes(currentLine,day,ctl.signal),base,day);
     const [pr,sr]=await Promise.all([getJson(performanceUrl(r,day),ctl.signal),getJson(fq(STRIDE,'/gtfs_rides/list',{gtfs_route_id:r.id,limit:300}),ctl.signal)]);
     days.push({day,p:summarizePerformance(pr,r,day),s:summarizeSchedule(sr,r,day)});
    }catch(e){failures.push(day+' '+(e.name==='AbortError'?'timed out':e.message))}

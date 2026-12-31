@@ -1,0 +1,21 @@
+const assert=require('node:assert/strict'),{create,TTL}=require('../docs/catalog-cache.js');
+let raw=null,clock=1000,n=0;const storage={getItem:()=>raw,setItem:(k,v)=>raw=v,removeItem:()=>raw=null},valid=rows=>rows.length===1&&rows[0].id===1;
+const test=f=>{f();n++},day='2026-12-31',rows=[{id:1}];
+let c=create(storage,()=>clock);
+test(()=>assert.equal(c.get('stops',day,'Jerusalem',valid),null));
+test(()=>assert.equal(c.put('stops',day,'Jerusalem',rows,valid),true));
+test(()=>assert.deepEqual(c.get('stops',day,'Jerusalem',valid).rows,rows));
+test(()=>assert.equal(c.get('stops','2027-01-01','Jerusalem',valid),null));
+test(()=>assert.equal(c.get('routes',day,'Jerusalem',valid),null));
+test(()=>assert.equal(c.get('stops',day,'Tel Aviv',valid),null));
+test(()=>{c=create(storage,()=>clock);assert.deepEqual(c.get('stops',day,'Jerusalem',valid).rows,rows)});
+test(()=>assert.equal(c.put('stops',day,'other',[{id:2}],valid),false));
+test(()=>assert.equal(c.put('stops',day,'empty',[],valid),false));
+test(()=>assert.equal(c.get('stops',day,'Jerusalem',()=>false),null));
+test(()=>{clock+=TTL;assert.equal(c.get('stops',day,'Jerusalem',valid),null)});
+test(()=>{for(let i=0;i<6;i++){clock++;c.put('stops',day,'city'+i,rows,valid)}assert.equal(c.get('stops',day,'city0',valid),null);assert.equal(c.get('stops',day,'city5',valid).rows[0].id,1)});
+test(()=>{for(let i=0;i<18;i++){clock++;c.put('routes',day,'line'+i,rows,valid)}assert.equal(c.get('routes',day,'line0',valid),null);assert.equal(c.get('routes',day,'line17',valid).rows[0].id,1)});
+test(()=>{c.clear();assert.equal(c.get('routes',day,'line17',valid),null)});
+test(()=>{const k=create({getItem(){throw Error()},setItem(){throw Error()}},()=>clock);assert(k.put('stops',day,'city',rows,valid));assert(k.get('stops',day,'city',valid))});
+test(()=>{raw='{bad';const k=create(storage,()=>clock);assert.equal(k.get('stops',day,'city',valid),null)});
+console.log(n+' date-keyed catalog persistence, TTL, isolation and fallback tests passed')

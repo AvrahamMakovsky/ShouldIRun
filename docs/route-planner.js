@@ -77,38 +77,61 @@ function transfer(orig,dest,paths,at){
 const U={dateOk,localTime,filterStops,nameMatch,relative,point,normalized,sameRide,leg,direct,samples,transfer,results};
 if(typeof module!=='undefined'&&module.exports)module.exports=U;
 if(typeof document==='undefined')return;
-const $=id=>document.getElementById(id),state={From:[],To:[]},stopRequests={From:0,To:0},autoTimers={},directions={};let run=0,controller=null;
+const $=id=>document.getElementById(id),state={From:[],To:[]},stopRequests={From:0,To:0},autoTimers={},directions={},activeOption={From:-1,To:-1},focusSide={From:false,To:false};let run=0,controller=null;
 const now=parts(Date.now());$('planDate').value=now.day;$('planTime').value=now.time.slice(0,5);
 function tab(history){$('planPanel').hidden=history;$('historyPanel').hidden=!history;$('planTab').setAttribute('aria-selected',String(!history));$('historyTab').setAttribute('aria-selected',String(history))}
 $('planTab').addEventListener('click',()=>tab(false));$('historyTab').addEventListener('click',()=>tab(true));
 function resetTrips(){run++;if(controller)controller.abort();$('planGo').disabled=false;$('planResults').hidden=true;$('planCards').textContent='';$('plannerStatus').textContent='Choose origin and destination.'}
-function clearStop(side){clearTimeout(autoTimers[side]);stopRequests[side]++;state[side]=[];directions[side]=null;$('stopCards'+side).textContent='';$('dir'+side).hidden=true;$('plan'+side+'Stop').textContent='';const o=document.createElement('option');o.value='';o.textContent='Search stops first';$('plan'+side+'Stop').appendChild(o);$(side.toLowerCase()+'Status').textContent='';$('find'+side).disabled=false;resetTrips()}
+function hideSuggestions(side){$('suggest'+side).hidden=true;$('plan'+side).setAttribute('aria-expanded','false');$('plan'+side).setAttribute('aria-activedescendant','');activeOption[side]=-1}
+function clearStop(side){hideSuggestions(side);clearTimeout(autoTimers[side]);stopRequests[side]++;state[side]=[];directions[side]=null;$('stopCards'+side).textContent='';$('dir'+side).hidden=true;$('plan'+side+'Stop').textContent='';const o=document.createElement('option');o.value='';o.textContent='Search stops first';$('plan'+side+'Stop').appendChild(o);$(side.toLowerCase()+'Status').textContent='';$('find'+side).disabled=false;resetTrips()}
 for(const side of ['From','To']){
- function suggest(){clearStop(side);const q=$('plan'+side).value.trim();if(q.length>=2&&(!/^\d+$/.test(q)||q.length>=4))autoTimers[side]=setTimeout(()=>findStop(side),450)}
- $('plan'+side).addEventListener('input',suggest);$('plan'+side+'City').addEventListener('input',suggest);
- $('plan'+side).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findStop(side)}});
+ function suggest(){clearStop(side);const q=$('plan'+side).value.trim();if(q.length>=2&&(!/^\d+$/.test(q)||q.length>=4))autoTimers[side]=setTimeout(()=>findStop(side,false),300)}
+ $('plan'+side).addEventListener('input',()=>{focusSide[side]=true;suggest()});$('plan'+side+'City').addEventListener('input',suggest);
+ $('plan'+side).addEventListener('focus',()=>{focusSide[side]=true;const day=$('planDate').value,city=$('plan'+side+'City').value.trim();if(dateOk(day)&&text(city,50)&&!/^\d+$/.test($('plan'+side).value.trim()))cityCatalog(day,city).catch(()=>{});if(state[side].length&&$('plan'+side+'Stop').value==='')showSuggestions(side)});
+ $('plan'+side).addEventListener('blur',()=>{focusSide[side]=false;hideSuggestions(side)});
+ $('plan'+side).addEventListener('keydown',e=>{
+ const count=state[side].length,open=!$('suggest'+side).hidden;
+ if(e.key==='Escape'){hideSuggestions(side);return}
+ if(count&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();if(!open)showSuggestions(side);activeOption[side]=activeOption[side]<0?(e.key==='ArrowDown'?0:count-1):(activeOption[side]+(e.key==='ArrowDown'?1:-1)+count)%count;highlight(side);return}
+ if(e.key==='Enter'){e.preventDefault();if(open&&activeOption[side]>=0)selectStop(side,activeOption[side]);else if(open&&count===1)selectStop(side,0);else findStop(side)}
+ });
  $('plan'+side+'Stop').addEventListener('change',()=>{resetTrips();renderStops(side)});
  $('find'+side).addEventListener('click',()=>findStop(side));$('dir'+side).addEventListener('click',()=>compareDirections(side));
 }
 $('planDate').addEventListener('input',()=>{clearStop('From');clearStop('To')});$('planTime').addEventListener('input',()=>{resetTrips();for(const side of ['From','To']){directions[side]=null;renderStops(side)}});$('planTransfers').addEventListener('change',resetTrips);
-const cache=new Map(), pending=new Map();
+let cacheEpoch=0;const cache=new Map(), pending=new Map(),catalogSource=new Map(),catalog=typeof globalThis.ShouldIRunCatalog==='object'?globalThis.ShouldIRunCatalog:null;
+const validCity=(rows,day,city)=>Array.isArray(rows)&&rows.length>0&&rows.length<4000&&rows.every(x=>x&&x.date===day&&x.city===city&&pos(x.id)&&pos(x.code)&&text(x.name)&&coords(x));
+$('clearCatalog').addEventListener('click',()=>{cacheEpoch++;cache.clear();pending.clear();catalogSource.clear();catalog?.clear();$('plannerStatus').textContent='Public catalog cache cleared.'});
+
 async function cityCatalog(day,city){
- const key=day+'|'+city;if(cache.has(key))return cache.get(key);if(pending.has(key))return pending.get(key);
- const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);
- const p=get('/gtfs_stops/list',{date_from:day,date_to:day,limit:4000,city},ctl.signal).then(rows=>{if(rows.length<4000){if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(key,rows)}return rows}).finally(()=>{clearTimeout(timer);pending.delete(key)});
+ const key=day+'|'+city,valid=rows=>validCity(rows,day,city);const m=cache.get(key);if(m&&Date.now()-m.saved<21600000&&valid(m.rows)){catalogSource.set(key,'Memory catalog');return m.rows}const stored=catalog?.get('stops',day,city,valid);if(stored){cache.set(key,stored);catalogSource.set(key,'Device-cached catalog');return stored.rows}if(pending.has(key))return pending.get(key);
+ const epoch=cacheEpoch,ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);
+ const p=get('/gtfs_stops/list',{date_from:day,date_to:day,limit:4000,city},ctl.signal).then(rows=>{catalogSource.set(key,'Fresh public catalog');if(epoch===cacheEpoch&&valid(rows)){if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(key,{rows,saved:Date.now()});catalog?.put('stops',day,city,rows,valid)}return rows}).finally(()=>{clearTimeout(timer);if(pending.get(key)===p)pending.delete(key)});
  pending.set(key,p);return p;
+}
+function highlight(side){const nodes=$('suggest'+side).children;for(let i=0;i<nodes.length;i++)nodes[i].setAttribute('aria-selected',String(i===activeOption[side]));$('plan'+side).setAttribute('aria-activedescendant',activeOption[side]>=0?'suggest'+side+'-'+activeOption[side]:'');if(activeOption[side]>=0)nodes[activeOption[side]]?.scrollIntoView?.({block:'nearest'})}
+function selectStop(side,i){const r=state[side][i];if(!r)return;$('plan'+side+'Stop').value=String(i);$('plan'+side).value=r.name+' · '+r.code;hideSuggestions(side);resetTrips();renderStops(side)}
+function showSuggestions(side){
+ const box=$('suggest'+side),items=state[side];box.textContent='';if(!items.length){hideSuggestions(side);return}
+ activeOption[side]=-1;
+ for(const [i,r] of items.entries()){
+  const b=addText(box,'button',r.name+' · '+r.code,'suggestion');b.id='suggest'+side+'-'+i;b.type='button';b.tabIndex=-1;b.setAttribute('role','option');b.setAttribute('aria-selected','false');
+  addText(b,'small',r.city+(i&&relative(r,items[0])?' · '+relative(r,items[0]):''));
+  b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',()=>selectStop(side,i));
+ }
+ box.hidden=false;$('plan'+side).setAttribute('aria-expanded','true');
 }
 function renderStops(side){
  const box=$('stopCards'+side),menu=$('plan'+side+'Stop'),items=state[side];box.textContent='';
- const visible=items.slice(0,8);
- for(const [i,r] of visible.entries()){
+ const selected=Number(menu.value),showAll=!!directions[side],visible=showAll?items.slice(0,8):menu.value!==''&&items[selected]?[items[selected]]:[];
+ for(const r of visible){const i=items.indexOf(r);
   const card=document.createElement('div');card.className='stopChoice';addText(card,'strong',r.name+' · '+r.code);
-  addText(card,'p',r.city+(i&&relative(r,visible[0])?' · '+relative(r,visible[0]):''),'muted');
+  addText(card,'p',r.city+(i&&relative(r,items[0])?' · '+relative(r,items[0]):''),'muted');
   if(coords(r)){const link=addText(card,'a','View exact stop on map');link.href='https://www.openstreetmap.org/?mlat='+r.lat+'&mlon='+r.lon+'#map=19/'+r.lat+'/'+r.lon;link.target='_blank';link.rel='noopener noreferrer'}
   const d=directions[side]?.get(r.id);if(d){addText(card,'p',d.length?d.join(' • '):'No matching scheduled departures/arrivals returned in the checked window.','muted')}
-  const pick=addText(card,'button',menu.value===String(i)?'Selected':'Choose this stop','small');pick.type='button';pick.disabled=menu.value===String(i);pick.addEventListener('click',()=>{menu.value=String(i);resetTrips();renderStops(side)});box.appendChild(card);
+  if(showAll&&menu.value!==String(i)){const pick=addText(card,'button','Choose this stop','small');pick.type='button';pick.addEventListener('click',()=>selectStop(side,i))}else if(menu.value===String(i))addText(card,'p','Selected stop','muted');box.appendChild(card);
  }
- if(items.length>visible.length)addText(box,'p','More matches in the dropdown. Refine your text to compare locations and directions.','muted');
+ if(showAll&&items.length>visible.length)addText(box,'p','More matches in the search dropdown. Refine your text to compare directions.','muted');
  $('dir'+side).hidden=items.length<1;
 }
 async function compareDirections(side){
@@ -123,24 +146,24 @@ async function compareDirections(side){
  finally{clearTimeout(timer);$('dir'+side).disabled=false}
 }
 
-async function findStop(side){
+async function findStop(side, explicit=true){
  const query=$('plan'+side).value.trim(),city=$('plan'+side+'City').value.trim(),day=$('planDate').value,code=/^\d{1,10}$/.test(query),status=$(side.toLowerCase()+'Status');
  clearStop(side);const g=stopRequests[side];if(!dateOk(day)||!text(query,80)||(!code&&!text(city,50))){status.textContent='Enter a bus stop code, or a stop name and city in Hebrew.';return}
  $('find'+side).disabled=true;status.textContent='Searching dated stop catalog…';
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);try{
   const key=day+'|'+city;
-  let rows=code?await get('/gtfs_stops/list',{date_from:day,date_to:day,limit:10,code:query},ctl.signal):await cityCatalog(day,city);
+  let rows;if(code){const m=cache.get(day+'|'+city),stored=catalog?.get('stops',day,city,r=>validCity(r,day,city)),candidate=m&&Date.now()-m.saved<21600000?m:stored;const local=candidate?.rows.filter(x=>String(x.code)===query)||[];rows=local.length?local:await get('/gtfs_stops/list',{date_from:day,date_to:day,limit:10,code:query},ctl.signal)}else rows=await cityCatalog(day,city);
   if(g!==stopRequests[side])return;
   const m=filterStops(rows,query,day,city);if(code&&rows.length>=10)m.partial=true;state[side]=m.matches;const menu=$('plan'+side+'Stop');menu.textContent='';const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=m.matches.length>1?'Choose the exact stop':'Select a stop';menu.appendChild(placeholder);
   for(const [i,x] of m.matches.entries()){const o=document.createElement('option');o.value=String(i);o.textContent=x.name+' · '+x.city+' · '+x.code;menu.appendChild(o)}
-  menu.value=m.matches.length===1?'0':'';renderStops(side);status.textContent=m.matches.length?m.matches.length+' matching stops'+(m.partial?' (limited search; refine the name)':'. Select the exact stop; nearby stops may serve different directions.'):'No matching stops returned; try an exact stop code or Hebrew city/name.';
+  menu.value='';renderStops(side);if(focusSide[side]||explicit)showSuggestions(side);status.textContent=m.matches.length?m.matches.length+' matching stops'+(m.partial?' (limited search; refine the name)':'. Choose from the suggestions.')+(!code&&catalogSource.has(key)?' '+catalogSource.get(key)+'.':''):'No matching stops returned; try an exact stop code or Hebrew city/name.';
  }catch(e){if(g===stopRequests[side])status.textContent='Stop lookup unavailable: '+(e.name==='AbortError'?'timed out':e.message)}
  finally{clearTimeout(timer);if(g===stopRequests[side])$('find'+side).disabled=false}
 }
 function chosen(side){const v=$('plan'+side+'Stop').value;return /^\d+$/.test(v)?state[side][Number(v)]:null}
 const labelTime=(ms,day)=>{const p=parts(ms);return p.time.slice(0,5)+(p.day===day?'':' ('+p.day+')')};
 const mins=ms=>Math.round(ms/60000)+' min';
-function addText(el,tag,content,cls){const n=document.createElement(tag);n.textContent=content;if(cls)n.className=cls;el.appendChild(n);return n}
+function addText(el,tag,content,cls){const n=document.createElement(tag);n.textContent=content;if(['p','strong','small','h3'].includes(tag))n.setAttribute('dir','auto');if(cls)n.className=cls;el.appendChild(n);return n}
 function card(t,at,day){
  const c=document.createElement('article');c.className='trip';addText(c,'h3',t.legs.map(x=>x.a.line).join(' → ')+' · '+(t.legs.length===1?'Direct':'One transfer'));
  addText(c,'strong',labelTime(t.dep,day)+' → '+labelTime(t.arr,day)+' · '+mins(t.arr-at)+' total scheduled');
