@@ -1,4 +1,4 @@
-name: ShouldIRun native dependency startup verification
+name: ShouldIRun corrected full-data container smoke
 on:
   push:
     branches: [sir-beta-container-smoke-20270101]
@@ -10,7 +10,7 @@ jobs:
   smoke:
     if: github.ref == 'refs/heads/sir-beta-container-smoke-20270101'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
@@ -19,31 +19,28 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Make tiny synthetic snapshots
+      - name: Unit and HTTP tests
         run: |
           set -euo pipefail
           python3 -m venv .venv
           .venv/bin/pip install --disable-pip-version-check osmium==4.4.0
-          mkdir data
-          .venv/bin/python - <<'PY'
-          from pathlib import Path
-          from test_gtfs_cache import fixture
-          from test_osm_places import XML
-          from gtfs_cache import create as g
-          from osm_places import create as o
-          fixture(Path('/tmp/sir-tiny.zip'))
-          Path('/tmp/sir-tiny.osm').write_text(XML)
-          g(Path('/tmp/sir-tiny.zip'),Path('data/gtfs.sqlite'),'synthetic-gtfs')
-          o(Path('/tmp/sir-tiny.osm'),Path('data/osm.sqlite'),'synthetic-osm')
-          PY
-      - name: Build identical runtime specification with synthetic data
+          .venv/bin/python -m unittest -v test_gtfs_cache test_osm_places test_public_api
+      - name: Rebuild pinned public inputs and verify data
+        run: |
+          set -euo pipefail
+          mkdir -p data
+          curl --fail --location --max-time 150 --retry 0 https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip -o /tmp/sir-gtfs.zip
+          curl --fail --location --max-time 150 --retry 0 https://download.geofabrik.de/asia/israel-and-palestine/israel-and-palestine-261230.osm.pbf -o /tmp/sir-osm.pbf
+          echo 'cb4b189fad569c85a29c70830c29eaa5c608b5d5ab411672a440bf6fbca1511d  /tmp/sir-gtfs.zip' | sha256sum -c -
+          echo '3595a86e210add188055e09dad6ddac52a08eb38e6d70d90532966d92478fa1b  /tmp/sir-osm.pbf' | sha256sum -c -
+          .venv/bin/python gtfs_cache.py /tmp/sir-gtfs.zip data/gtfs.sqlite 2026-12-31T17:46:17Z
+          .venv/bin/python osm_places.py /tmp/sir-osm.pbf data/osm.sqlite 2026-12-30
+          sha256sum data/gtfs.sqlite data/osm.sqlite > /tmp/sir-db-sha.txt
+      - name: Build and smoke-test without publishing
         run: |
           set -euo pipefail
           docker build --platform linux/amd64 -t sir-beta-smoke .
           docker image inspect sir-beta-smoke --format 'IMAGE_ID={{.Id}} BYTES={{.Size}}'
-      - name: Isolate runtime startup and retain the exact exit evidence
-        run: |
-          set -euo pipefail
           docker run -d --name sir-beta-smoke --memory 512m --cpus 0.1 --read-only --env PORT=10000 -p 127.0.0.1:18082:10000 sir-beta-smoke
           finish() {
             docker inspect sir-beta-smoke --format 'STATE={{json .State}}' || true
@@ -51,17 +48,7 @@ jobs:
             docker rm -f sir-beta-smoke >/dev/null 2>&1 || true
           }
           trap finish EXIT
-          .venv/bin/python - <<'PY'
-          import json,time,urllib.request
-          for i in range(15):
-              try:
-                  with urllib.request.urlopen('http://127.0.0.1:18082/health',timeout=5) as r:
-                      j=json.load(r);assert r.status==200 and j['status']=='ready'
-                      assert j['gtfs_revision']=='synthetic-gtfs' and j['osm_revision']=='synthetic-osm'
-                      print('Synthetic container health PASS')
-                      break
-              except OSError:
-                  if i==14: raise
-                  time.sleep(1)
-          PY
+          .venv/bin/python ci/smoke_container.py
           docker stats --no-stream --format 'MEMORY={{.MemUsage}}' sir-beta-smoke
+          sha256sum -c /tmp/sir-db-sha.txt
+          echo 'Image tested locally on included public runner; no registry push or deployment.'
