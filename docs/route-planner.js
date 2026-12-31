@@ -84,14 +84,28 @@ function rankPairs(orig,dest,rawA,rawB,day,at){
  }
  return out.sort((x,y)=>x.trip.arr-y.trip.arr||y.trip.dep-x.trip.dep||x.a.code-y.a.code||x.b.code-y.b.code);
 }
-const U={rankPairs,dateOk,localTime,filterStops,nameMatch,relative,point,normalized,sameRide,leg,direct,samples,transfer,results};
+function recentReports(rows,route,now){
+ if(!Array.isArray(rows)||rows.length>100||!pos(route.lineRef)||!pos(route.operator)||!Number.isFinite(now))throw Error('Invalid recent vehicle response');
+ const best=new Map();
+ for(const x of rows){
+  if(!x||!pos(x.id)||!pos(x.siri_ride__id)||x.siri_route__line_ref!==route.lineRef||x.siri_route__operator_ref!==route.operator||!coords(x))continue;
+  const ms=ts(x.recorded_at_time),snapshot=x.siri_snapshot__snapshot_id;
+  if(!Number.isFinite(ms)||ms>now||now-ms>300000||typeof snapshot!=='string'||!/^\d{4}\/\d{2}\/\d{2}\/\d{2}\/\d{2}$/.test(snapshot))continue;
+  const p=snapshot.split('/'),snap=Date.parse(p.slice(0,3).join('-')+'T'+p.slice(3).join(':')+':00Z');
+  if(!Number.isFinite(snap)||snap>now||now-snap>360000||Math.abs(snap-ms)>120000)continue;
+  const previous=best.get(x.siri_ride__id),report={ms,lat:x.lat,lon:x.lon};
+  if(!previous||ms>previous.ms)best.set(x.siri_ride__id,report);
+ }
+ return [...best.values()].sort((a,b)=>b.ms-a.ms).slice(0,10);
+}
+const U={recentReports,rankPairs,dateOk,localTime,filterStops,nameMatch,relative,point,normalized,sameRide,leg,direct,samples,transfer,results};
 if(typeof module!=='undefined'&&module.exports)module.exports=U;
 if(typeof document==='undefined')return;
 const $=id=>document.getElementById(id),state={From:[],To:[]},searchPartial={From:false,To:false},stopRequests={From:0,To:0},autoTimers={},directions={},activeOption={From:-1,To:-1},focusSide={From:false,To:false};let run=0,controller=null;
 const now=parts(Date.now());$('planDate').value=now.day;$('planTime').value=now.time.slice(0,5);
 function tab(history){$('planPanel').hidden=history;$('historyPanel').hidden=!history;$('planTab').setAttribute('aria-selected',String(!history));$('historyTab').setAttribute('aria-selected',String(history))}
 $('planTab').addEventListener('click',()=>tab(false));$('historyTab').addEventListener('click',()=>tab(true));
-function resetTrips(){if($('smartPanel')){$('smartPanel').hidden=true;$('smartCards').textContent=''}run++;if(controller)controller.abort();$('planGo').disabled=false;$('planResults').hidden=true;$('planCards').textContent='';$('plannerStatus').textContent='Choose origin and destination.'}
+function resetTrips(){if($('livePanel')){$('livePanel').hidden=true;$('liveControls').textContent='';$('liveObservations').textContent='';$('liveStatus').textContent=''}if($('smartPanel')){$('smartPanel').hidden=true;$('smartCards').textContent=''}run++;if(controller)controller.abort();$('planGo').disabled=false;$('planResults').hidden=true;$('planCards').textContent='';$('plannerStatus').textContent='Choose origin and destination.'}
 function hideSuggestions(side){$('suggest'+side).hidden=true;$('plan'+side).setAttribute('aria-expanded','false');$('plan'+side).setAttribute('aria-activedescendant','');activeOption[side]=-1}
 function clearStop(side){hideSuggestions(side);clearTimeout(autoTimers[side]);stopRequests[side]++;state[side]=[];searchPartial[side]=false;directions[side]=null;$('stopCards'+side).textContent='';$('dir'+side).hidden=true;$('plan'+side+'Stop').textContent='';const o=document.createElement('option');o.value='';o.textContent='Search stops first';$('plan'+side+'Stop').appendChild(o);$(side.toLowerCase()+'Status').textContent='';$('find'+side).disabled=false;resetTrips()}
 for(const side of ['From','To']){
@@ -203,7 +217,7 @@ async function recommend(day,at){
    const card=document.createElement('article');card.className='trip';
    addText(card,'h3',i===0?'Best scheduled arrival':'Alternative '+(i+1));
    const l=v.trip.legs[0];
-   addText(card,'strong',l.a.line+' · '+l.a.agency+' · '+labelTime(v.trip.dep,day)+' → '+labelTime(v.trip.arr,day));
+   addText(card,'strong',l.a.line+' · '+l.a.agency+' · '+labelTime(v.trip.dep,day)+' → '+labelTime(v.trip.arr,day)).setAttribute('dir','ltr');
    addText(card,'p','Board: '+v.a.name+' · '+v.a.code+' ('+v.a.city+')');
    addText(card,'p','Get off: '+v.b.name+' · '+v.b.code+' ('+v.b.city+')');
    if(coords(v.a)&&coords(v.b)){addText(card,'p','Check the exact stop locations before travelling.','muted')}
@@ -214,6 +228,29 @@ async function recommend(day,at){
   if(!ranked.length){for(const side of ['From','To']){if(!chosen(side)&&state[side].length)showSuggestions(side)}}
  }catch(e){if(g===run)$('plannerStatus').textContent='Stop comparison unavailable: '+(e.name==='AbortError'?'timed out':e.message)+'. Choose stops manually.'}
  finally{clearTimeout(timer);if(g===run)$('planGo').disabled=false}
+}
+let liveRequest=0;
+async function loadLive(route,day){
+ if(day!==parts(Date.now()).day)return;
+ const g=run,request=++liveRequest,ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),20000),status=$('liveStatus'),box=$('liveObservations');
+ status.textContent='Checking recent vehicle reports for '+route.line+' · '+route.agency+'…';box.textContent='';
+ const now=Date.now();
+ try{
+  const raw=await get('/siri_vehicle_locations/list',{siri_routes__line_ref:route.lineRef,siri_routes__operator_ref:route.operator,recorded_at_time_from:iso(now-600000),recorded_at_time_to:iso(now),order_by:'recorded_at_time desc',limit:100},ctl.signal);
+  if(g!==run||request!==liveRequest)return;
+  const observed=Date.now(),valid=recentReports(raw,route,observed);
+  status.textContent=valid.length?route.line+' · '+route.agency+': '+valid.length+' fresh GPS reports from distinct rides'+(raw.length>=100?' (sample capped)':'')+'. Checked '+parts(observed).time+' Israel time. Not an arrival prediction; direction and exact departure are unverified.':'No fresh verified GPS report returned for this operator and line reference. This does not mean the buses are absent.';
+  for(const v of valid){const item=document.createElement('div');item.className='stopChoice';addText(item,'strong','Observed '+parts(v.ms).time+' Israel time · '+Math.floor((observed-v.ms)/1000)+'s old at check').setAttribute('dir','ltr');
+   const link=addText(item,'a','View reported position on map');link.href='https://www.openstreetmap.org/?mlat='+v.lat+'&mlon='+v.lon+'#map=17/'+v.lat+'/'+v.lon;link.target='_blank';link.rel='noopener noreferrer';box.appendChild(item)}
+ }catch(e){if(g===run&&request===liveRequest)status.textContent='Recent vehicle reports unavailable: '+(e.name==='AbortError'?'timed out':e.message)}
+ finally{clearTimeout(timer)}
+}
+function renderLive(trips,day){
+ if(!$('livePanel')||day!==parts(Date.now()).day||!trips.length)return;
+ const unique=new Map();
+ for(const t of trips)for(const l of t.legs){const r=l.a,k=r.operator+':'+r.lineRef;if(!unique.has(k))unique.set(k,r)}
+ $('livePanel').hidden=false;
+ for(const r of [...unique.values()].slice(0,6)){const b=addText($('liveControls'),'button','Check '+r.line+' · '+r.agency,'small secondary');b.type='button';b.addEventListener('click',()=>loadLive(r,day))}
 }
 async function plan(){
  // If typing has not populated the catalog yet, load the entered query first.
@@ -241,7 +278,7 @@ async function plan(){
     }catch(e){transferStatus='Transfer search unavailable: '+(e.name==='AbortError'?'timed out':e.message)}
    }
   }
-  if(g!==run)return;const found=results([...ds,...transfers]);for(const x of found)card(x,at,day);
+  if(g!==run)return;const found=results([...ds,...transfers]);for(const x of found)card(x,at,day);renderLive(found,day);
   $('planCoverage').textContent='Origin '+ra.length+' records; destination '+rb.length+' records. '+(ra.length>=cap||rb.length>=cap?'Partial (record cap reached). ':'Bounded timetable scan. ')+ds.length+' direct options (max 12). '+transferStatus;
   $('plannerStatus').textContent=found.length?'Showing '+found.length+' scheduled options.':'No verified route within the queried dates and time window; not proof that no route exists.';$('planResults').hidden=false;
  }catch(e){if(g===run)$('plannerStatus').textContent='Route lookup unavailable: '+(e.name==='AbortError'?'request timed out':e.message)}

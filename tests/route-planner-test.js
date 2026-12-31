@@ -60,3 +60,16 @@ test(()=>assert.equal(a.rankPairs([A2],[B2],[fastA],[{...fastB,gtfs_stop__code:9
 test(()=>assert.equal(a.rankPairs([A],[A],[oa],[oa],day,at).length,0));
 test(()=>assert.equal(a.rankPairs([A2],[B2],[fastA,fastA],[fastB],day,at).length,0));
 console.log('7 smart stop-pair ranking and exact identity checks passed');
+
+const now=Date.parse('2026-12-31T21:13:00Z'),line={lineRef:30349,operator:2},gps={id:1,siri_ride__id:2,siri_route__line_ref:30349,siri_route__operator_ref:2,lat:31.788,lon:35.202,recorded_at_time:'2026-12-31T21:11:14Z',siri_snapshot__snapshot_id:'2026/12/31/21/11'};
+test(()=>assert.equal(a.recentReports([gps],line,now).length,1));
+test(()=>assert.equal(a.recentReports([gps,{...gps,id:3,recorded_at_time:'2026-12-31T21:11:15Z'}],line,now)[0].ms,Date.parse('2026-12-31T21:11:15Z')));
+test(()=>assert.equal(a.recentReports([{...gps,siri_route__operator_ref:50}],line,now).length,0));
+test(()=>assert.equal(a.recentReports([{...gps,siri_route__line_ref:30347}],line,now).length,0));
+test(()=>assert.equal(a.recentReports([{...gps,recorded_at_time:'2026-12-31T21:07:59Z'}],line,now).length,0));
+test(()=>assert.equal(a.recentReports([{...gps,recorded_at_time:'2026-12-31T21:13:01Z'}],line,now).length,0));
+test(()=>assert.equal(a.recentReports([{...gps,siri_snapshot__snapshot_id:'2026/12/31/20/00'}],line,now).length,0));
+test(()=>assert.equal(a.recentReports([{...gps,siri_snapshot__snapshot_id:'2026/12/31/21/08'}],line,now).length,0));
+test(()=>assert.equal(a.recentReports([{...gps,lat:99}],line,now).length,0));
+test(()=>assert.deepEqual(Object.keys(a.recentReports([gps],line,now)[0]).sort(),['lat','lon','ms']));
+console.log('10 timestamp, route identity, dedup and privacy checks for recent vehicle reports passed');
