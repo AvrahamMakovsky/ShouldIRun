@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!cache_api.py
+!gtfs_cache.py
+!osm_places.py
+!public_api.py
+!data/
+!data/gtfs.sqlite
+!data/osm.sqlite
