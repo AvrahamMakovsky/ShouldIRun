@@ -1,0 +1,12 @@
+const vm=require('node:vm'),assert=require('node:assert/strict'),fs=require('node:fs');
+const day='2026-02-22';function el(){return {value:'',hidden:false,disabled:false,checked:true,children:[],events:{},_t:'',set textContent(x){this._t=x;this.children=[];if(x==='')this.value=''},get textContent(){return this._t},appendChild(x){this.children.push(x)},addEventListener(n,f){this.events[n]=f},setAttribute(){}}}
+const names=['planDate','planTime','planPanel','historyPanel','planTab','historyTab','planGo','planResults','planCards','plannerStatus','planCoverage','planTransfers','planFrom','planFromCity','planFromStop','fromStatus','findFrom','stopCardsFrom','dirFrom','planTo','planToCity','planToStop','toStatus','findTo','stopCardsTo','dirTo'];
+const E=Object.fromEntries(names.map(x=>[x,el()]));let calls=0;
+const stops=[{id:77,code:1094,name:'יפו/שרי ישראל',city:'ירושלים',date:day,lat:31.8,lon:35.2},{id:88,code:3144,name:'שרי ישראל/יפו',city:'ירושלים',date:day,lat:31.8003,lon:35.2}];
+const ctx={document:{getElementById:k=>E[k],createElement:el},fetch:async u=>{calls++;return {ok:true,text:async()=>JSON.stringify(new URL(u).pathname.endsWith('/gtfs_stops/list')?stops:[])}},URL,Intl,Date,AbortController,setTimeout,clearTimeout};
+vm.runInNewContext(fs.readFileSync('../docs/route-planner.js','utf8'),ctx);
+(async()=>{E.planDate.value=day;E.planTime.value='15:00';E.planFrom.value='יפו שרי';E.planFromCity.value='ירושלים';E.planFrom.events.input();await new Promise(r=>setTimeout(r,550));assert.match(E.fromStatus.textContent,/2 matching/);assert.equal(E.planFromStop.value,'');assert.equal(E.stopCardsFrom.children.length,2);assert.match(E.stopCardsFrom.children[0].children[2].href,/openstreetmap/);assert.match(E.stopCardsFrom.children[1].children[1].textContent,/m [NS] of stop/);assert.equal(calls,1);
+ E.planFrom.value='שרי ישראל יפו';E.planFrom.events.input();await new Promise(r=>setTimeout(r,550));assert.equal(calls,1);assert.equal(E.planFromStop.value,'');
+ E.stopCardsFrom.children[1].children.find(x=>x.textContent==='Choose this stop').events.click();assert.equal(E.planFromStop.value,'1');
+ await E.dirFrom.events.click();assert.equal(calls,2);assert.match(E.fromStatus.textContent,/Scheduled departures within 90 minutes/);assert.match(E.stopCardsFrom.children[0].children[3].textContent,/No matching scheduled departures/);
+ console.log('12 live autocomplete, ambiguity, map and direction UI assertions passed')})().catch(e=>{console.error(e);process.exitCode=1});

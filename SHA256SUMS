@@ -1,5 +1,5 @@
 d61ecc9cf78dd9129e7f3b24767dd089d6038f47b2c650ba9dc8c94d2be75b8f  ./.gitignore
-4f29283463aadb2c9f31bf49855bc20448ec1254334ad1cbad11be077faa3d4d  ./README.md
+6a846121d06a177ca6f4b19d57edcaf3fb4743c459e77320de0f18cf90371ce0  ./README.md
 2caeca19541b76b6553886486ebfcc838a24551becaa71174721c21f29e1a161  ./ShouldIRunAndroid/.gitignore
 4020263d3958508fbe863013e21ba00fad1b8367017ba33e116888991d110d9e  ./ShouldIRunAndroid/README.md
 7fe2502b0aaf4cd18f6925d902a61b719e7d36bd85e3bc930d00c339252b348b  ./ShouldIRunAndroid/app/build.gradle.kts
@@ -40,11 +40,12 @@ a5f1b344d25680cbb3a8eec97fb9977b6157a72e1dd09996edc4f1c82ff4069f  ./backend/test
 bc368d0d54cb348ab17a7de25edfd51f60094e4c4eb4e2927b4d185fe41776da  ./backend/test_source_pairs.py
 d3ba9f9ed7016e17a1545573dc5cf7f4e1948eb746d088d7918ee6f5447ac417  ./backend/web_candidate.py
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./docs/.nojekyll
-faaf4f02a14ee23ec83d99892246d7b6bd2a9e3050f93fa3e2d5e6df6027f337  ./docs/index.html
+d89e493385e2791bc6cf14b30fb45a677219aa2cb416d3a2f41550666127f1ed  ./docs/index.html
 1736765ed5952c784c19f4a5cbdb0b7f7ce170cb4b30ef4cd6f6c670a6f82021  ./docs/route-explorer.js
-b92ad2c241c4790868ddbfa1154031e3f850429f8756b8cc92e630b5572023dd  ./docs/route-planner.js
+10634e42f67cae9e17497121a1f5fbdc36f7edfe323a52098720120190e9b526  ./docs/route-planner.js
 fb2f0f43372f7f4331ae5a0b90ef26957dd67dd7307886afdf78822e7e06dfda  ./tests/preview-test.js
 3b38f8eea7bd1ac9f74883fde8d53dd806ba3c3852e6043b9f14b24cf059ca39  ./tests/route-explorer-multiday-ui-test.js
 33a1a3520031071f4108002c935eca03c990e3b772b908769b4dca15338606f7  ./tests/route-explorer-test.js
-c91aadd6662c6c33ed334567bca14b3c653b87e7f0a388fe878b776707dfea17  ./tests/route-planner-test.js
-5e084d94ca2e19bcafc720c382c513a8f53eb93eb60e5f893e38a3a875cacaa5  ./tests/route-planner-ui-test.js
+9077b4db03b5b3d0c359f363e760fb516a5464d04a10eb73107d00064d90ee4a  ./tests/route-planner-test.js
+fe811fd9d71e6c8a94262d6f4c8ef9254fbddcf2ee15844bb9f722188c85a912  ./tests/route-planner-ui-test.js
+5abeb375730a19632c47f42ea63d28abd58d39967f9a2c06110b08f65196077a  ./tests/stop-search-ui-test.js

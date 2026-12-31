@@ -41,3 +41,10 @@ test(()=>assert.equal(a.transfer([pa],[d],[pa,x,{...y,pick:false},d],at).length,
 test(()=>assert.equal(a.samples(Array.from({length:9},(_,i)=>({...pa,route:100+i,ride:100+i})),at,'from').length,6));
 test(()=>assert.equal(a.samples([pa,{...pa,ride:999}],at,'from').length,1));
 console.log(n+' route planner identity, chronology, pickup/dropoff and transfer checks passed');
+test(()=>assert.equal(a.nameMatch('יפו/שרי ישראל','שרי ישראל יפו'),true));
+test(()=>assert.equal(a.nameMatch('שרי ישראל/יפו','יפו שרי'),true));
+test(()=>assert.equal(a.nameMatch("קרית מדע ב'",'קרית מדע ב'),true));
+test(()=>assert.equal(a.nameMatch('מלחה','כנפי נשרים'),false));
+test(()=>{const x=a.filterStops([{...S(A),name:'יפו/שרי ישראל',lat:31.8,lon:35.2},{...S(B),name:'שרי ישראל/יפו',lat:31.8001,lon:35.2}],'יפו שרי',day,'ירושלים');assert.equal(x.matches.length,2);assert.notEqual(x.matches[0].id,x.matches[1].id);assert.match(a.relative(x.matches[1],x.matches[0]),/m [NS] of stop/)});
+test(()=>assert.equal(a.relative(A,B),''));
+console.log('6 additional name-order, stop identity and location checks passed');

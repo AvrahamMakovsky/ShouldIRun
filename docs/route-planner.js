@@ -14,7 +14,11 @@ function localTime(day,time){
 }
 const ts=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(s)?Date.parse(s):NaN;
 const text=(v,n=160)=>typeof v==='string'&&v.length>0&&v.length<=n;
-const fold=s=>s.normalize('NFKC').toLocaleLowerCase().trim();
+const fold=s=>s.normalize('NFKC').toLocaleLowerCase().replace(/[\u0591-\u05c7]/g,'').replace(/['"׳״]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function nameMatch(name,query){const tokens=fold(query).split(' ').filter(Boolean),words=fold(name).split(' ');return tokens.length>0&&tokens.every(q=>words.some(w=>w.startsWith(q)))}
+function coords(x){return typeof x.lat==='number'&&typeof x.lon==='number'&&Number.isFinite(x.lat)&&Number.isFinite(x.lon)&&x.lat>=-90&&x.lat<=90&&x.lon>=-180&&x.lon<=180}
+function relative(a,b){if(!coords(a)||!coords(b)||a.id===b.id)return '';const rad=Math.PI/180,y=(a.lat-b.lat)*111195,x=(a.lon-b.lon)*111195*Math.cos((a.lat+b.lat)/2*rad),d=Math.round(Math.hypot(x,y));if(!d)return 'Same mapped location as '+b.code+' (within coordinate precision)';const bearing=(Math.atan2(x,y)/rad+360)%360,dir=['N','NE','E','SE','S','SW','W','NW'][Math.round(bearing/45)%8];return d+' m '+dir+' of stop '+b.code}
+
 const url=(path,q)=>{const u=new URL(API+path);for(const [k,v] of Object.entries(q))u.searchParams.set(k,String(v));return String(u)};
 const iso=ms=>new Date(ms).toISOString();
 async function get(path,q,signal,maxBytes=1500000){
@@ -27,10 +31,10 @@ function filterStops(rows,query,day,city){
  const byCode=/^\d{1,10}$/.test(query),seen=new Set(),matches=[];
  for(const x of rows){
   if(!x||x.date!==day||!pos(x.id)||!pos(x.code)||!text(x.name)||!text(x.city)||seen.has(x.id))continue;
-  seen.add(x.id);if(byCode?String(x.code)!==query:(x.city!==city||!fold(x.name).includes(fold(query))))continue;
-  matches.push({id:x.id,code:x.code,name:x.name,city:x.city,day});
+  seen.add(x.id);if(byCode?String(x.code)!==query:(x.city!==city||!nameMatch(x.name,query)))continue;
+  matches.push({id:x.id,code:x.code,name:x.name,city:x.city,day,...(coords(x)?{lat:x.lat,lon:x.lon}:{})});
  }
- return {matches:matches.sort((a,b)=>a.city.localeCompare(b.city)||a.name.localeCompare(b.name)||a.code-b.code).slice(0,30),partial:rows.length>=4000||matches.length>30,total:matches.length};
+ return {matches:matches.sort((a,b)=>Number(fold(b.name)===fold(query))-Number(fold(a.name)===fold(query))||a.city.localeCompare(b.city)||a.name.localeCompare(b.name)||a.code-b.code).slice(0,30),partial:rows.length>=4000||matches.length>30,total:matches.length};
 }
 function point(x,day,selected){
  if(!x||!pos(x.id)||!pos(x.gtfs_stop_id)||!pos(x.gtfs_ride_id)||!pos(x.gtfs_ride__gtfs_route_id)||!pos(x.gtfs_route__line_ref)||!pos(x.gtfs_route__operator_ref)||!pos(x.gtfs_stop__code)||!Number.isSafeInteger(x.stop_sequence)||x.stop_sequence<0||x.gtfs_stop__date!==day||x.gtfs_route__date!==day||String(x.gtfs_route__route_type)!=='3'||!text(x.gtfs_ride__journey_ref)||!text(x.gtfs_route__route_short_name,12)||!text(x.gtfs_route__route_long_name,300)||!text(x.gtfs_route__agency_name)||!text(x.gtfs_route__route_mkt,12)||!text(x.gtfs_route__route_direction,12)||typeof x.gtfs_route__route_alternative!=='string'||x.gtfs_route__route_alternative.length>12||!text(x.gtfs_stop__name)||!text(x.gtfs_stop__city))return null;
@@ -70,32 +74,66 @@ function transfer(orig,dest,paths,at){
  }
  return results(trips);
 }
-const U={dateOk,localTime,filterStops,point,normalized,sameRide,leg,direct,samples,transfer,results};
+const U={dateOk,localTime,filterStops,nameMatch,relative,point,normalized,sameRide,leg,direct,samples,transfer,results};
 if(typeof module!=='undefined'&&module.exports)module.exports=U;
 if(typeof document==='undefined')return;
-const $=id=>document.getElementById(id),state={From:[],To:[]},stopRequests={From:0,To:0};let run=0,controller=null;
+const $=id=>document.getElementById(id),state={From:[],To:[]},stopRequests={From:0,To:0},autoTimers={},directions={};let run=0,controller=null;
 const now=parts(Date.now());$('planDate').value=now.day;$('planTime').value=now.time.slice(0,5);
 function tab(history){$('planPanel').hidden=history;$('historyPanel').hidden=!history;$('planTab').setAttribute('aria-selected',String(!history));$('historyTab').setAttribute('aria-selected',String(history))}
 $('planTab').addEventListener('click',()=>tab(false));$('historyTab').addEventListener('click',()=>tab(true));
 function resetTrips(){run++;if(controller)controller.abort();$('planGo').disabled=false;$('planResults').hidden=true;$('planCards').textContent='';$('plannerStatus').textContent='Choose origin and destination.'}
-function clearStop(side){stopRequests[side]++;state[side]=[];$('plan'+side+'Stop').textContent='';const o=document.createElement('option');o.value='';o.textContent='Search stops first';$('plan'+side+'Stop').appendChild(o);$(side.toLowerCase()+'Status').textContent='';$('find'+side).disabled=false;resetTrips()}
+function clearStop(side){clearTimeout(autoTimers[side]);stopRequests[side]++;state[side]=[];directions[side]=null;$('stopCards'+side).textContent='';$('dir'+side).hidden=true;$('plan'+side+'Stop').textContent='';const o=document.createElement('option');o.value='';o.textContent='Search stops first';$('plan'+side+'Stop').appendChild(o);$(side.toLowerCase()+'Status').textContent='';$('find'+side).disabled=false;resetTrips()}
 for(const side of ['From','To']){
- $('plan'+side).addEventListener('input',()=>clearStop(side));$('plan'+side+'City').addEventListener('input',()=>clearStop(side));$('plan'+side+'Stop').addEventListener('change',resetTrips);
- $('find'+side).addEventListener('click',()=>findStop(side));
+ function suggest(){clearStop(side);const q=$('plan'+side).value.trim();if(q.length>=2&&(!/^\d+$/.test(q)||q.length>=4))autoTimers[side]=setTimeout(()=>findStop(side),450)}
+ $('plan'+side).addEventListener('input',suggest);$('plan'+side+'City').addEventListener('input',suggest);
+ $('plan'+side).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findStop(side)}});
+ $('plan'+side+'Stop').addEventListener('change',()=>{resetTrips();renderStops(side)});
+ $('find'+side).addEventListener('click',()=>findStop(side));$('dir'+side).addEventListener('click',()=>compareDirections(side));
 }
-$('planDate').addEventListener('input',()=>{clearStop('From');clearStop('To')});$('planTime').addEventListener('input',resetTrips);$('planTransfers').addEventListener('change',resetTrips);
-const cache=new Map();
+$('planDate').addEventListener('input',()=>{clearStop('From');clearStop('To')});$('planTime').addEventListener('input',()=>{resetTrips();for(const side of ['From','To']){directions[side]=null;renderStops(side)}});$('planTransfers').addEventListener('change',resetTrips);
+const cache=new Map(), pending=new Map();
+async function cityCatalog(day,city){
+ const key=day+'|'+city;if(cache.has(key))return cache.get(key);if(pending.has(key))return pending.get(key);
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);
+ const p=get('/gtfs_stops/list',{date_from:day,date_to:day,limit:4000,city},ctl.signal).then(rows=>{if(rows.length<4000){if(cache.size>=4)cache.delete(cache.keys().next().value);cache.set(key,rows)}return rows}).finally(()=>{clearTimeout(timer);pending.delete(key)});
+ pending.set(key,p);return p;
+}
+function renderStops(side){
+ const box=$('stopCards'+side),menu=$('plan'+side+'Stop'),items=state[side];box.textContent='';
+ const visible=items.slice(0,8);
+ for(const [i,r] of visible.entries()){
+  const card=document.createElement('div');card.className='stopChoice';addText(card,'strong',r.name+' · '+r.code);
+  addText(card,'p',r.city+(i&&relative(r,visible[0])?' · '+relative(r,visible[0]):''),'muted');
+  if(coords(r)){const link=addText(card,'a','View exact stop on map');link.href='https://www.openstreetmap.org/?mlat='+r.lat+'&mlon='+r.lon+'#map=19/'+r.lat+'/'+r.lon;link.target='_blank';link.rel='noopener noreferrer'}
+  const d=directions[side]?.get(r.id);if(d){addText(card,'p',d.length?d.join(' • '):'No matching scheduled departures/arrivals returned in the checked window.','muted')}
+  const pick=addText(card,'button',menu.value===String(i)?'Selected':'Choose this stop','small');pick.type='button';pick.disabled=menu.value===String(i);pick.addEventListener('click',()=>{menu.value=String(i);resetTrips();renderStops(side)});box.appendChild(card);
+ }
+ if(items.length>visible.length)addText(box,'p','More matches in the dropdown. Refine your text to compare locations and directions.','muted');
+ $('dir'+side).hidden=items.length<1;
+}
+async function compareDirections(side){
+ const g=stopRequests[side],items=state[side].slice(0,8),day=$('planDate').value,status=$(side.toLowerCase()+'Status');let at;
+ try{at=localTime(day,$('planTime').value)}catch(e){status.textContent=e.message;return}if(!items.length)return;
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);$('dir'+side).disabled=true;status.textContent='Checking scheduled directions for the displayed stops…';
+ try{const raw=await get('/gtfs_ride_stops/list',{gtfs_stop_ids:items.map(x=>x.id).join(','),gtfs_route__date_from:day,gtfs_route__date_to:day,gtfs_route__route_type:3,arrival_time_from:iso(at-900000),arrival_time_to:iso(at+5400000),order_by:'arrival_time asc',limit:300},ctl.signal);
+ if(g!==stopRequests[side]||day!==$('planDate').value||at!==localTime(day,$('planTime').value))return;
+ const map=new Map();for(const stop of items){const rows=normalized(raw,day,stop).filter(x=>side==='From'?x.pick&&x.dep>=at:x.drop&&x.arr>=at);const unique=new Map();for(const x of rows){const key=x.route;if(!unique.has(key))unique.set(key,x.line+' '+x.agency+' · '+x.label+' · '+labelTime(side==='From'?x.dep:x.arr,day))}map.set(stop.id,[...unique.values()].slice(0,4))}
+ directions[side]=map;renderStops(side);status.textContent='Scheduled '+(side==='From'?'departures':'arrivals')+' within 90 minutes; '+(raw.length>=300?'partial (cap reached).':'bounded sample.')+' Not live vehicle direction.';
+ }catch(e){if(g===stopRequests[side])status.textContent='Direction lookup unavailable: '+e.message}
+ finally{clearTimeout(timer);$('dir'+side).disabled=false}
+}
+
 async function findStop(side){
  const query=$('plan'+side).value.trim(),city=$('plan'+side+'City').value.trim(),day=$('planDate').value,code=/^\d{1,10}$/.test(query),status=$(side.toLowerCase()+'Status');
  clearStop(side);const g=stopRequests[side];if(!dateOk(day)||!text(query,80)||(!code&&!text(city,50))){status.textContent='Enter a bus stop code, or a stop name and city in Hebrew.';return}
  $('find'+side).disabled=true;status.textContent='Searching dated stop catalog…';
  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);try{
   const key=day+'|'+city;
-  let rows=(!code&&cache.has(key))?cache.get(key):await get('/gtfs_stops/list',{date_from:day,date_to:day,limit:code?10:4000,...(code?{code:query}:{city})},ctl.signal);
-  if(g!==stopRequests[side])return;if(!code&&rows.length<4000&&cache.size<4)cache.set(key,rows);
-  const m=filterStops(rows,query,day,city);if(code&&rows.length>=10)m.partial=true;state[side]=m.matches;const menu=$('plan'+side+'Stop');menu.textContent='';
+  let rows=code?await get('/gtfs_stops/list',{date_from:day,date_to:day,limit:10,code:query},ctl.signal):await cityCatalog(day,city);
+  if(g!==stopRequests[side])return;
+  const m=filterStops(rows,query,day,city);if(code&&rows.length>=10)m.partial=true;state[side]=m.matches;const menu=$('plan'+side+'Stop');menu.textContent='';const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent=m.matches.length>1?'Choose the exact stop':'Select a stop';menu.appendChild(placeholder);
   for(const [i,x] of m.matches.entries()){const o=document.createElement('option');o.value=String(i);o.textContent=x.name+' · '+x.city+' · '+x.code;menu.appendChild(o)}
-  status.textContent=m.matches.length?m.matches.length+' matching stops'+(m.partial?' (limited search; refine the name)':'. Select the exact stop.'):'No matching stops returned; try an exact stop code or Hebrew city/name.';
+  menu.value=m.matches.length===1?'0':'';renderStops(side);status.textContent=m.matches.length?m.matches.length+' matching stops'+(m.partial?' (limited search; refine the name)':'. Select the exact stop; nearby stops may serve different directions.'):'No matching stops returned; try an exact stop code or Hebrew city/name.';
  }catch(e){if(g===stopRequests[side])status.textContent='Stop lookup unavailable: '+(e.name==='AbortError'?'timed out':e.message)}
  finally{clearTimeout(timer);if(g===stopRequests[side])$('find'+side).disabled=false}
 }
