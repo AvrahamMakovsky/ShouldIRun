@@ -33,6 +33,7 @@ from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta, timezone
 import mot_history
 import historical_prior
+import historical_hourly
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -1683,6 +1684,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_json({"ok": False, "error": "one direction and two-digit local departure hour required"}, status=400)
                     return
                 self.send_json(historical_prior.prior(int(args["direction"][0]), int(args["hour"][0])))
+            elif parsed.path == "/api/history/mot-509/hourly":
+                args = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+                if set(args) != {"direction"} or len(args["direction"]) != 1 or args["direction"][0] not in ("1", "2"):
+                    self.send_json({"ok": False, "error": "one direction 1 or 2 required"}, status=400)
+                    return
+                self.send_json(historical_hourly.hourly(int(args["direction"][0])))
             elif parsed.path == "/api/health":
                 self.send_json({"ok": True, "app": APP_NAME, "time": now_local().isoformat()})
             else:

@@ -1,0 +1,447 @@
+{
+  "schema_version": 1,
+  "kind": "HISTORICAL_DESCRIPTIVE_WHOLE_ROUTE_HOURLY",
+  "route": 509,
+  "direction": 1,
+  "origin_stop_code": "1094",
+  "destination_stop_code": "3144",
+  "timezone": "Asia/Jerusalem",
+  "training_dates": [
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-25",
+    "2026-02-26"
+  ],
+  "holdout_dates": [
+    "2026-02-15",
+    "2026-02-16",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-19"
+  ],
+  "minimum_samples_each": 10,
+  "minimum_days_each": 4,
+  "coverage": "PARTIAL",
+  "endpoint_stop_join": "UNVERIFIED",
+  "live_eta": null,
+  "wait_seconds": null,
+  "segment_seconds": null,
+  "calibrated_forecast": false,
+  "buckets": [
+    {
+      "hour": 6,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1572,
+      "range_seconds": [
+        1277,
+        2027
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 15,
+      "mae_median_seconds": 138,
+      "mae_timetable_seconds": 137
+    },
+    {
+      "hour": 7,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 2120,
+      "range_seconds": [
+        1883,
+        2496
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 14,
+      "mae_median_seconds": 111,
+      "mae_timetable_seconds": 472
+    },
+    {
+      "hour": 8,
+      "training_n": 14,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 2019.0,
+      "range_seconds": [
+        1737,
+        2451
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 15,
+      "mae_median_seconds": 60.0,
+      "mae_timetable_seconds": 428
+    },
+    {
+      "hour": 9,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 14,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 14,
+      "holdout_scheduled": 15,
+      "median_seconds": 2029,
+      "range_seconds": [
+        1821,
+        2495
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586.0,
+      "holdout_range_hits": 11,
+      "mae_median_seconds": 170.0,
+      "mae_timetable_seconds": 384.0
+    },
+    {
+      "hour": 10,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 2011,
+      "range_seconds": [
+        1726,
+        2501
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 14,
+      "mae_median_seconds": 159,
+      "mae_timetable_seconds": 279
+    },
+    {
+      "hour": 11,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1894,
+      "range_seconds": [
+        1536,
+        2503
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 15,
+      "mae_median_seconds": 139,
+      "mae_timetable_seconds": 192
+    },
+    {
+      "hour": 12,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1946,
+      "range_seconds": [
+        1753,
+        2226
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 13,
+      "mae_median_seconds": 82,
+      "mae_timetable_seconds": 386
+    },
+    {
+      "hour": 13,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 2344,
+      "range_seconds": [
+        1995,
+        2586
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 9,
+      "mae_median_seconds": 279,
+      "mae_timetable_seconds": 567
+    },
+    {
+      "hour": 14,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 14,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 14,
+      "holdout_scheduled": 15,
+      "median_seconds": 2630,
+      "range_seconds": [
+        2118,
+        3694
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586.0,
+      "holdout_range_hits": 11,
+      "mae_median_seconds": 207.5,
+      "mae_timetable_seconds": 1015.5
+    },
+    {
+      "hour": 15,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 3002,
+      "range_seconds": [
+        2364,
+        4297
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 12,
+      "mae_median_seconds": 463,
+      "mae_timetable_seconds": 1460
+    },
+    {
+      "hour": 16,
+      "training_n": 14,
+      "training_days": 5,
+      "holdout_n": 13,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 13,
+      "holdout_scheduled": 15,
+      "median_seconds": 2269.5,
+      "range_seconds": [
+        2017,
+        3238
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 10,
+      "mae_median_seconds": 330.5,
+      "mae_timetable_seconds": 893
+    },
+    {
+      "hour": 17,
+      "training_n": 12,
+      "training_days": 5,
+      "holdout_n": 14,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 14,
+      "holdout_scheduled": 15,
+      "median_seconds": 2263.5,
+      "range_seconds": [
+        1858,
+        2829
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586.0,
+      "holdout_range_hits": 10,
+      "mae_median_seconds": 345.0,
+      "mae_timetable_seconds": 608.5
+    },
+    {
+      "hour": 18,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 11,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 11,
+      "holdout_scheduled": 15,
+      "median_seconds": 2044,
+      "range_seconds": [
+        1749,
+        2171
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 5,
+      "mae_median_seconds": 129,
+      "mae_timetable_seconds": 463
+    },
+    {
+      "hour": 19,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1926,
+      "range_seconds": [
+        1539,
+        2446
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 14,
+      "mae_median_seconds": 176,
+      "mae_timetable_seconds": 516
+    },
+    {
+      "hour": 20,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1779,
+      "range_seconds": [
+        1459,
+        2060
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 14,
+      "mae_median_seconds": 132,
+      "mae_timetable_seconds": 232
+    },
+    {
+      "hour": 21,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1699,
+      "range_seconds": [
+        1384,
+        1915
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 15,
+      "mae_median_seconds": 116,
+      "mae_timetable_seconds": 139
+    },
+    {
+      "hour": 22,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1577,
+      "range_seconds": [
+        1306,
+        1850
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 13,
+      "mae_median_seconds": 97,
+      "mae_timetable_seconds": 106
+    },
+    {
+      "hour": 23,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1522,
+      "range_seconds": [
+        1283,
+        1961
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 13,
+      "mae_median_seconds": 134,
+      "mae_timetable_seconds": 107
+    }
+  ],
+  "evidence_sha256": {
+    "mot-2026-02-22.json": "dc8591b98aa0151a9fd5f2a92ac5cc1cac2eeeda413feecc4b81a52a5fcd3c71",
+    "mot-2026-02-23.json": "7cb1d19730d51cf67931b3d050471fa324e36bbd1ac0bceac0a89c0da5e0539f",
+    "mot-2026-02-24.json": "61303e2029c1395265a2705b5e38fef7bd0013ad4918157bf3cfab2efb099382",
+    "mot-2026-02-25.json": "d3e05cb0c45ddeeb07eff1824c5c415b43f98efd711032f99c45628b8b165884",
+    "mot-2026-02-26.json": "b2e1f130ecac0494641001b14bad82f8a5e9446933a0d44bbb41c3316a99cd09",
+    "mot-2026-02-15.json": "546b2b4caec2947c61be889d349dfb2a8dbe761ff75279c882d58110d8c9b091",
+    "mot-2026-02-16.json": "f2d89d309acf098b0ea77456035d4884d85e45aa92152b7c460e5b8c2b806ed8",
+    "mot-2026-02-17.json": "4ebd94251152d4375241538eea82b9000b6cc5b43fa403b9ce4fd9f70f76e576",
+    "mot-2026-02-18.json": "08158a835033a6d5cf46550846c71cba56975924485a64aa5b9c9b40edd6cec6",
+    "mot-2026-02-19.json": "ad3c3cbcf9502d5d61c4fba5dc28436a3ae253d5b7798223afa22e71c57ebaec"
+  },
+  "source_urls": [
+    "https://data.gov.il/he/datasets/ministry_of_transport/bitzua_bus_trip/eafccff0-7552-44ee-8beb-26e5c3d94133",
+    "https://data.gov.il/he/datasets/ministry_of_transport/licensing_bus_system/58593e9b-2d71-4c39-8663-b34ab29607ab",
+    "https://open-bus-stride-api.hasadna.org.il/docs"
+  ],
+  "limitations": "Ten February weekdays. Whole-route records, not observed passenger durations or stop-level arrival times. Holdout uses exact route/date/scheduled departure time, not trip-ID joins; unmatched records excluded. Fixed prior and descriptive range, not calibrated or live. Hours were selected on sufficient sample/day coverage; performance is exploratory, not confirmatory."
+}

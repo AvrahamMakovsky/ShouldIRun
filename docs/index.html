@@ -47,37 +47,43 @@ header{position:static;background:#0f766e;color:#fff} header .sub{color:#e2e8f0}
 .stat{background:#edf7f5;border-radius:12px;padding:14px;font-size:14px}.stat strong{font-size:28px;display:block}
 a{color:#0f766e} .warning{background:#fff7ed;border-color:#fdba74}
 @media(max-width:520px){.stats{grid-template-columns:1fr}}
+th,td{padding:8px 6px;border-bottom:1px solid #e2e8f0;font-size:14px;white-space:nowrap} th{color:#334155}.selected-hour{background:#d1fae5;font-weight:700} @media(max-width:420px){th,td{font-size:12px;padding:8px 4px}}
 </style></head>
 <body><header><h1>ShouldIRun</h1><div class="sub">Plan with evidence, not just the timetable.</div></header>
 <main>
+<section class="card hero"><div class="pill ok">Explore any published bus route</div><h2 style="margin-top:14px">Find a line and route</h2>
+<p>Line numbers can be reused across Israel. Search a historical service date and select the exact operator, route, direction and variant.</p>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+<div><label for="exploreLine">Bus line number/name</label><input id="exploreLine" value="74" maxlength="12"></div>
+<div><label for="exploreDate">Historical service date</label><input id="exploreDate" type="date" min="2025-01-01" max="2026-12-31" value="2026-02-22"></div>
+<div><button id="exploreSearch">Find routes</button></div>
+</div>
+<p id="exploreStatus" aria-live="polite">Choose a line and date to search official route records.</p>
+<div id="exploreSelection" hidden><label for="exploreRoute">Select the exact route and operator</label><select id="exploreRoute"></select><p id="exploreIdentity" class="muted"></p><button id="exploreLoad">Load recorded day</button></div>
+<section id="exploreResults" hidden aria-live="polite"><h3>Historical whole-route records</h3><p id="exploreCoverage"></p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th>Departure hour</th><th>Scheduled*</th><th>Recorded n</th><th>Recorded median</th><th>Recorded range</th></tr></thead><tbody id="exploreRows"></tbody></table></div><p class="muted">*Scheduled median is from matching GTFS route/day departures; not joined to each recorded trip. Median/range require ≥3 observed records in the hour. No actual passenger wait, stop arrival or live ETA.</p></section>
+<p class="muted">Searches are sent directly to the public Open Bus and Ministry of Transport APIs without accounts, cookies, geolocation or a private intermediary. Historical datasets can lag and some routes/dates may be unavailable.</p></section>
 <section class="card hero"><div class="pill warn">Public preview · historical data only</div>
 <h2 style="margin-top:14px">How reliable is the bus?</h2>
 <p>Compare issued timetables with previously recorded travel patterns. This preview is an independent public-route example, not a live journey planner.</p>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
 <div><label for="origin">From public stop code</label><input id="origin" inputmode="numeric" value="1094"></div>
 <div><label for="dest">To public stop code</label><input id="dest" inputmode="numeric" value="3144"></div>
-<div><label for="hour">Historical departure hour</label><select id="hour"><option value="15">15:00–15:59</option><option value="14">14:00–14:59</option><option value="16">16:00–16:59</option></select></div>
+<div><label for="hour">Historical departure hour</label><select id="hour"><option value="6">06:00–06:59</option><option value="7">07:00–07:59</option><option value="8">08:00–08:59</option><option value="9">09:00–09:59</option><option value="10">10:00–10:59</option><option value="11">11:00–11:59</option><option value="12">12:00–12:59</option><option value="13">13:00–13:59</option><option value="14">14:00–14:59</option><option value="15" selected>15:00–15:59</option><option value="16">16:00–16:59</option><option value="17">17:00–17:59</option><option value="18">18:00–18:59</option><option value="19">19:00–19:59</option><option value="20">20:00–20:59</option><option value="21">21:00–21:59</option><option value="22">22:00–22:59</option><option value="23">23:00–23:59</option></select></div>
 <div><button id="compare">Compare history</button></div>
-</div><p class="muted">Only the February 2026 route 509 direction 1, weekday 15:00-hour sample is currently supported.</p></section>
+</div><p class="muted">18 verified daytime/evening hour buckets, 06:00–23:59. Route 509, direction 1, ten February 2026 weekdays. Other routes and times do not yet have verified history.</p></section>
 <section class="card" id="metrics" hidden aria-live="polite"><h2>Historical comparison</h2><div class="stats" style="margin:12px 0"><div class="stat">Scheduled<strong id="schedule"></strong></div><div class="stat">Recorded median<strong id="median"></strong></div><div class="stat">Training range<strong id="range" style="font-size:21px"></strong></div></div><p id="holdout"></p></section>
+<section class="card" id="overview" aria-live="polite"><h2>All supported hours</h2><p class="muted">Historical median and scheduled baseline (minutes); select an hour above for details. Each included hour has at least 10 recorded samples and 4 days in both periods.</p><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;text-align:left"><thead><tr><th scope="col">Hour</th><th scope="col">Schedule</th><th scope="col">Recorded</th><th scope="col">Holdout range</th></tr></thead><tbody id="hourRows"></tbody></table></div></section>
 <section id="historicalRouteReference" class="card" aria-live="polite"></section>
 <section class="card warning"><h3>Not a live estimate</h3><p>The tested Python route engine runs locally. GitHub Pages hosts static HTML; its live API is not connected to this preview. Actual passenger waits, final stop arrivals and today’s ETA are not established.</p></section>
-<section class="card"><h3>Sources</h3><p><a href="https://data.gov.il/he/datasets/ministry_of_transport/bitzua_bus_trip/eafccff0-7552-44ee-8beb-26e5c3d94133">Israel Ministry of Transport: recorded bus trips</a> · <a href="https://data.gov.il/he/datasets/ministry_of_transport/licensing_bus_system/58593e9b-2d71-4c39-8663-b34ab29607ab">route licensing</a> · <a href="https://open-bus-stride-api.hasadna.org.il/docs">Open Bus STRIDE API</a> · <a href="https://data.gov.il/he/terms-of-use">DataGov terms</a></p><p class="muted">Independent research; not affiliated with or endorsed by the government or bus operator. No accounts, location access, analytics or route-query transmission on this preview.</p></section>
+<section class="card"><h3>Sources</h3><p><a href="https://data.gov.il/he/datasets/ministry_of_transport/bitzua_bus_trip/eafccff0-7552-44ee-8beb-26e5c3d94133">Israel Ministry of Transport: recorded bus trips</a> · <a href="https://data.gov.il/he/datasets/ministry_of_transport/licensing_bus_system/58593e9b-2d71-4c39-8663-b34ab29607ab">route licensing</a> · <a href="https://open-bus-stride-api.hasadna.org.il/docs">Open Bus STRIDE API</a> · <a href="https://data.gov.il/he/terms-of-use">DataGov terms</a></p><p class="muted">Independent research; not affiliated with or endorsed by the government or bus operator. No accounts, location access or analytics. The route explorer sends only your chosen public line/date/route queries directly to the named public data providers.</p></section>
 </main><script>
 const DATA={
   "schema_version": 1,
-  "kind": "HISTORICAL_DESCRIPTIVE_WHOLE_ROUTE_PRIOR",
-  "route": {
-    "operator_id": 16,
-    "office_line_id": 11509,
-    "line": 509,
-    "direction": 1,
-    "alternative": 0,
-    "line_ref": 20272
-  },
+  "kind": "HISTORICAL_DESCRIPTIVE_WHOLE_ROUTE_HOURLY",
+  "route": 509,
+  "direction": 1,
   "origin_stop_code": "1094",
   "destination_stop_code": "3144",
-  "scheduled_departure_hour_local": 15,
   "timezone": "Asia/Jerusalem",
   "training_dates": [
     "2026-02-22",
@@ -93,85 +99,473 @@ const DATA={
     "2026-02-18",
     "2026-02-19"
   ],
-  "training_sample_count": 15,
-  "median_seconds": 3002,
-  "observed_range_seconds": [
-    2364,
-    4297
-  ],
-  "holdout_sample_count": 15,
-  "holdout_range_hits": 12,
-  "holdout_range_hit_fraction": 0.8,
-  "median_absolute_error_seconds": 463,
-  "scheduled_baseline_median_absolute_error_seconds": 1460,
-  "scheduled_baseline_seconds": 1586,
+  "minimum_samples_each": 10,
+  "minimum_days_each": 4,
   "coverage": "PARTIAL",
   "endpoint_stop_join": "UNVERIFIED",
   "live_eta": null,
   "wait_seconds": null,
   "segment_seconds": null,
   "calibrated_forecast": false,
-  "source_evidence_sha256": "891cf3d685effed3fbe42ec4c25fceb2f78de91189229df2d25549c7efd32b7d",
-  "evidence_archive_sha256": "2e433c3ed0de2a94679037c4e482634fee70d36ec6cd192af94b52cf596a527c",
+  "buckets": [
+    {
+      "hour": 6,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1572,
+      "range_seconds": [
+        1277,
+        2027
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 15,
+      "mae_median_seconds": 138,
+      "mae_timetable_seconds": 137
+    },
+    {
+      "hour": 7,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 2120,
+      "range_seconds": [
+        1883,
+        2496
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 14,
+      "mae_median_seconds": 111,
+      "mae_timetable_seconds": 472
+    },
+    {
+      "hour": 8,
+      "training_n": 14,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 2019.0,
+      "range_seconds": [
+        1737,
+        2451
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 15,
+      "mae_median_seconds": 60.0,
+      "mae_timetable_seconds": 428
+    },
+    {
+      "hour": 9,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 14,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 14,
+      "holdout_scheduled": 15,
+      "median_seconds": 2029,
+      "range_seconds": [
+        1821,
+        2495
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586.0,
+      "holdout_range_hits": 11,
+      "mae_median_seconds": 170.0,
+      "mae_timetable_seconds": 384.0
+    },
+    {
+      "hour": 10,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 2011,
+      "range_seconds": [
+        1726,
+        2501
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 14,
+      "mae_median_seconds": 159,
+      "mae_timetable_seconds": 279
+    },
+    {
+      "hour": 11,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1894,
+      "range_seconds": [
+        1536,
+        2503
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 15,
+      "mae_median_seconds": 139,
+      "mae_timetable_seconds": 192
+    },
+    {
+      "hour": 12,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1946,
+      "range_seconds": [
+        1753,
+        2226
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 13,
+      "mae_median_seconds": 82,
+      "mae_timetable_seconds": 386
+    },
+    {
+      "hour": 13,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 2344,
+      "range_seconds": [
+        1995,
+        2586
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 9,
+      "mae_median_seconds": 279,
+      "mae_timetable_seconds": 567
+    },
+    {
+      "hour": 14,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 14,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 14,
+      "holdout_scheduled": 15,
+      "median_seconds": 2630,
+      "range_seconds": [
+        2118,
+        3694
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586.0,
+      "holdout_range_hits": 11,
+      "mae_median_seconds": 207.5,
+      "mae_timetable_seconds": 1015.5
+    },
+    {
+      "hour": 15,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 3002,
+      "range_seconds": [
+        2364,
+        4297
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 12,
+      "mae_median_seconds": 463,
+      "mae_timetable_seconds": 1460
+    },
+    {
+      "hour": 16,
+      "training_n": 14,
+      "training_days": 5,
+      "holdout_n": 13,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 13,
+      "holdout_scheduled": 15,
+      "median_seconds": 2269.5,
+      "range_seconds": [
+        2017,
+        3238
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 10,
+      "mae_median_seconds": 330.5,
+      "mae_timetable_seconds": 893
+    },
+    {
+      "hour": 17,
+      "training_n": 12,
+      "training_days": 5,
+      "holdout_n": 14,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 14,
+      "holdout_scheduled": 15,
+      "median_seconds": 2263.5,
+      "range_seconds": [
+        1858,
+        2829
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586.0,
+      "holdout_range_hits": 10,
+      "mae_median_seconds": 345.0,
+      "mae_timetable_seconds": 608.5
+    },
+    {
+      "hour": 18,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 11,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 11,
+      "holdout_scheduled": 15,
+      "median_seconds": 2044,
+      "range_seconds": [
+        1749,
+        2171
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 5,
+      "mae_median_seconds": 129,
+      "mae_timetable_seconds": 463
+    },
+    {
+      "hour": 19,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1926,
+      "range_seconds": [
+        1539,
+        2446
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 14,
+      "mae_median_seconds": 176,
+      "mae_timetable_seconds": 516
+    },
+    {
+      "hour": 20,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1779,
+      "range_seconds": [
+        1459,
+        2060
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 14,
+      "mae_median_seconds": 132,
+      "mae_timetable_seconds": 232
+    },
+    {
+      "hour": 21,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1699,
+      "range_seconds": [
+        1384,
+        1915
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 15,
+      "mae_median_seconds": 116,
+      "mae_timetable_seconds": 139
+    },
+    {
+      "hour": 22,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1577,
+      "range_seconds": [
+        1306,
+        1850
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 13,
+      "mae_median_seconds": 97,
+      "mae_timetable_seconds": 106
+    },
+    {
+      "hour": 23,
+      "training_n": 15,
+      "training_days": 5,
+      "holdout_n": 15,
+      "holdout_days": 5,
+      "holdout_valid_recorded": 15,
+      "holdout_scheduled": 15,
+      "median_seconds": 1522,
+      "range_seconds": [
+        1283,
+        1961
+      ],
+      "scheduled_range_seconds": [
+        1586,
+        1586
+      ],
+      "scheduled_median_seconds": 1586,
+      "holdout_range_hits": 13,
+      "mae_median_seconds": 134,
+      "mae_timetable_seconds": 107
+    }
+  ],
+  "evidence_sha256": {
+    "mot-2026-02-22.json": "dc8591b98aa0151a9fd5f2a92ac5cc1cac2eeeda413feecc4b81a52a5fcd3c71",
+    "mot-2026-02-23.json": "7cb1d19730d51cf67931b3d050471fa324e36bbd1ac0bceac0a89c0da5e0539f",
+    "mot-2026-02-24.json": "61303e2029c1395265a2705b5e38fef7bd0013ad4918157bf3cfab2efb099382",
+    "mot-2026-02-25.json": "d3e05cb0c45ddeeb07eff1824c5c415b43f98efd711032f99c45628b8b165884",
+    "mot-2026-02-26.json": "b2e1f130ecac0494641001b14bad82f8a5e9446933a0d44bbb41c3316a99cd09",
+    "mot-2026-02-15.json": "546b2b4caec2947c61be889d349dfb2a8dbe761ff75279c882d58110d8c9b091",
+    "mot-2026-02-16.json": "f2d89d309acf098b0ea77456035d4884d85e45aa92152b7c460e5b8c2b806ed8",
+    "mot-2026-02-17.json": "4ebd94251152d4375241538eea82b9000b6cc5b43fa403b9ce4fd9f70f76e576",
+    "mot-2026-02-18.json": "08158a835033a6d5cf46550846c71cba56975924485a64aa5b9c9b40edd6cec6",
+    "mot-2026-02-19.json": "ad3c3cbcf9502d5d61c4fba5dc28436a3ae253d5b7798223afa22e71c57ebaec"
+  },
   "source_urls": [
     "https://data.gov.il/he/datasets/ministry_of_transport/bitzua_bus_trip/eafccff0-7552-44ee-8beb-26e5c3d94133",
     "https://data.gov.il/he/datasets/ministry_of_transport/licensing_bus_system/58593e9b-2d71-4c39-8663-b34ab29607ab",
     "https://open-bus-stride-api.hasadna.org.il/docs"
   ],
-  "limitations": "February 2026 retrospective sample only. Historical whole-route recorded durations, not passenger journey times; 15 holdout observations, one recorded extreme retained. No current applicability, stop-pair, passenger wait, crowding, live ETA, or calibrated prediction."
+  "limitations": "Ten February weekdays. Whole-route records, not observed passenger durations or stop-level arrival times. Holdout uses exact route/date/scheduled departure time, not trip-ID joins; unmatched records excluded. Fixed prior and descriptive range, not calibrated or live. Hours were selected on sufficient sample/day coverage; performance is exploratory, not confirmatory."
 };
-function qs(id){return document.getElementById(id)}
-function clearHistoricalRouteReference(){
-  const el=qs('historicalRouteReference');
-  if(el) el.textContent='Historical whole-route reference not available for this selection.';
+const qs=id=>document.getElementById(id);
+const dur=x=>{const v=Math.round(x);return Math.floor(v/60)+'m '+v%60+'s'};
+function validData(d){
+ return d.schema_version===1&&d.kind==='HISTORICAL_DESCRIPTIVE_WHOLE_ROUTE_HOURLY'&&d.route===509&&d.direction===1&&d.timezone==='Asia/Jerusalem'&&d.origin_stop_code==='1094'&&d.destination_stop_code==='3144'&&d.coverage==='PARTIAL'&&d.endpoint_stop_join==='UNVERIFIED'&&d.live_eta===null&&d.wait_seconds===null&&d.segment_seconds===null&&d.calibrated_forecast===false&&Array.isArray(d.buckets)&&d.buckets.length===18&&d.buckets.every((b,i)=>b.hour===i+6);
 }
-function renderHistoricalRouteReference(data){
-  clearHistoricalRouteReference();
-  const el=qs('historicalRouteReference'), p=data?.historical_route_reference;
-  if(!el || !p || data.stops?.origin_exact?.code!=='1094' || data.stops?.dest_exact?.code!=='3144' ||
-      qs('origin').value.trim()!=='1094' || qs('dest').value.trim()!=='3144' ||
-      p.schema_version!==1 || p.kind!=='HISTORICAL_DESCRIPTIVE_WHOLE_ROUTE_PRIOR' || p.coverage!=='PARTIAL' ||
-      p.route?.operator_id!==16 || p.route?.office_line_id!==11509 || p.route?.line!==509 ||
-      p.route?.line_ref!==20272 || p.route?.direction!==1 || p.route?.alternative!==0 ||
-      p.origin_stop_code!=='1094' || p.destination_stop_code!=='3144' ||
-      p.timezone!=='Asia/Jerusalem' || p.scheduled_departure_hour_local!==15 ||
-      p.endpoint_stop_join!=='UNVERIFIED' || p.calibrated_forecast!==false ||
-      p.live_eta!==null || p.wait_seconds!==null || p.segment_seconds!==null ||
-      p.training_sample_count!==15 || p.holdout_sample_count!==15 ||
-      JSON.stringify(p.training_dates)!=='["2026-02-22","2026-02-23","2026-02-24","2026-02-25","2026-02-26"]' ||
-      JSON.stringify(p.holdout_dates)!=='["2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19"]' ||
-      p.evidence_archive_sha256!=='2e433c3ed0de2a94679037c4e482634fee70d36ec6cd192af94b52cf596a527c') return;
-  const range=p.observed_range_seconds, secs=x=>Number.isSafeInteger(x)&&x>0&&x<=86400;
-  if(!Array.isArray(range)||range.length!==2||!range.every(secs)||!secs(p.median_seconds)||
-      range[0]>p.median_seconds||p.median_seconds>range[1]||
-      !secs(p.scheduled_baseline_seconds)||!secs(p.median_absolute_error_seconds)||
-      !secs(p.scheduled_baseline_median_absolute_error_seconds)||
-      !Number.isSafeInteger(p.holdout_range_hits)||p.holdout_range_hits<0||p.holdout_range_hits>15||
-      p.holdout_range_hit_fraction!==p.holdout_range_hits/15) return;
-  const dur=x=>Math.floor(x/60)+'m '+x%60+'s';
-  el.textContent='Historical reference: Superbus 509, Har Hotzvim → Malha, direction 1, February 2026 weekday 15:00-hour departures. '+
-    'Recorded whole-route median '+dur(p.median_seconds)+' (range '+dur(range[0])+'–'+dur(range[1])+', 15 observations). '+
-    'Timetable '+dur(p.scheduled_baseline_seconds)+'. Separate holdout: '+p.holdout_range_hits+'/15 within the historical range; median absolute error '+dur(p.median_absolute_error_seconds)+
-    ' versus timetable '+dur(p.scheduled_baseline_median_absolute_error_seconds)+'. Historical data only: not current applicability, passenger duration, wait, segment time or live ETA.';
+function validBucket(b){
+ const secs=x=>typeof x==='number'&&Number.isFinite(x)&&x>0&&x<=43200;
+ const count=x=>Number.isSafeInteger(x)&&x>=10&&x<=100;
+ const range=(a,m)=>Array.isArray(a)&&a.length===2&&a.every(secs)&&a[0]<=m&&m<=a[1];
+ return b&&count(b.training_n)&&count(b.holdout_n)&&Number.isSafeInteger(b.training_days)&&b.training_days>=4&&b.training_days<=5&&Number.isSafeInteger(b.holdout_days)&&b.holdout_days>=4&&b.holdout_days<=5&&secs(b.median_seconds)&&range(b.range_seconds,b.median_seconds)&&secs(b.scheduled_median_seconds)&&range(b.scheduled_range_seconds,b.scheduled_median_seconds)&&Number.isSafeInteger(b.holdout_range_hits)&&b.holdout_range_hits>=0&&b.holdout_range_hits<=b.holdout_n&&Number.isSafeInteger(b.holdout_valid_recorded)&&b.holdout_valid_recorded>=b.holdout_n&&Number.isSafeInteger(b.holdout_scheduled)&&b.holdout_scheduled>=b.holdout_n&&secs(b.mae_median_seconds)&&secs(b.mae_timetable_seconds);
 }
-
 function clearComparison(){
-  clearHistoricalRouteReference();qs('metrics').hidden=true;
-  for(const id of ['schedule','median','range','holdout'])qs(id).textContent='';
+ qs('metrics').hidden=true;qs('overview').hidden=true;
+ for(const id of ['schedule','median','range','holdout'])qs(id).textContent='';
+ qs('historicalRouteReference').textContent='No verified historical result for this selection. Route 509 (1094 → 3144), weekday 06:00–23:59, is currently supported.';
+ qs('hourRows').textContent='';
+}
+function table(hour){
+ const rows=qs('hourRows');
+ for(const b of DATA.buckets){
+  if(!validBucket(b))continue;
+  const row=document.createElement('tr');if(b.hour===hour)row.className='selected-hour';
+  for(const v of [String(b.hour).padStart(2,'0')+':00',dur(b.scheduled_median_seconds),dur(b.median_seconds),b.holdout_range_hits+'/'+b.holdout_n]){
+   const td=document.createElement('td');td.textContent=v;row.appendChild(td);
+  }
+  rows.appendChild(row);
+ }
+ qs('overview').hidden=false;
 }
 function compare(){
-  clearComparison();const o=qs('origin').value.trim(),d=qs('dest').value.trim(),h=qs('hour').value;
-  if(o!=='1094'||d!=='3144'||h!=='15')return;
-  renderHistoricalRouteReference({stops:{origin_exact:{code:o},dest_exact:{code:d}},historical_route_reference:DATA});
-  if(!qs('historicalRouteReference').textContent.startsWith('Historical reference:'))return;
-  const dur=x=>Math.floor(x/60)+'m '+x%60+'s';
-  qs('schedule').textContent=dur(DATA.scheduled_baseline_seconds);
-  qs('median').textContent=dur(DATA.median_seconds);
-  qs('range').textContent=DATA.observed_range_seconds.map(dur).join(' – ');
-  qs('holdout').textContent='Separate holdout: '+DATA.holdout_range_hits+'/'+DATA.holdout_sample_count+' recorded durations fell within the reference range; median absolute error '+dur(DATA.median_absolute_error_seconds)+' versus '+dur(DATA.scheduled_baseline_median_absolute_error_seconds)+' for the timetable.';
-  qs('metrics').hidden=false;
+ clearComparison();const o=qs('origin').value.trim(),d=qs('dest').value.trim(),raw=qs('hour').value;
+ if(!validData(DATA)||o!==DATA.origin_stop_code||d!==DATA.destination_stop_code||!/^(?:[6-9]|1[0-9]|2[0-3])$/.test(raw))return;
+ const h=Number(raw),b=DATA.buckets.find(x=>x.hour===h);
+ if(!validBucket(b))return;
+ qs('schedule').textContent=dur(b.scheduled_median_seconds);
+ qs('median').textContent=dur(b.median_seconds);
+ qs('range').textContent=b.range_seconds.map(dur).join(' – ');
+ qs('holdout').textContent='Training: '+b.training_n+' recorded trips across '+b.training_days+' days. Separate holdout: '+b.holdout_range_hits+'/'+b.holdout_n+' matched durations inside the historical range; median absolute error '+dur(b.mae_median_seconds)+' versus '+dur(b.mae_timetable_seconds)+' for the timetable. '+b.holdout_n+' matched records of '+b.holdout_scheduled+' scheduled departures. Unmatched does not mean canceled.';
+ qs('historicalRouteReference').textContent='Historical reference: Superbus 509, Har Hotzvim → Malha, direction 1, February 2026 weekdays, '+String(h).padStart(2,'0')+':00–'+String(h).padStart(2,'0')+':59. Separate training and holdout weeks. Recorded whole-route durations only, not passenger time, stop arrivals or a live ETA.';
+ qs('metrics').hidden=false;table(h);
 }
 for(const id of ['origin','dest','hour'])qs(id).addEventListener('input',clearComparison);
 qs('compare').addEventListener('click',compare);
 compare();
-</script></body></html>
+</script><script src="route-explorer.js"></script></body></html>
