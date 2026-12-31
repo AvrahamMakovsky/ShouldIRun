@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "HISTORICAL_DESCRIPTIVE_WHOLE_ROUTE_PRIOR",
+  "route": {
+    "operator_id": 16,
+    "office_line_id": 11509,
+    "line": 509,
+    "direction": 1,
+    "alternative": 0,
+    "line_ref": 20272
+  },
+  "origin_stop_code": "1094",
+  "destination_stop_code": "3144",
+  "scheduled_departure_hour_local": 15,
+  "timezone": "Asia/Jerusalem",
+  "training_dates": [
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-25",
+    "2026-02-26"
+  ],
+  "holdout_dates": [
+    "2026-02-15",
+    "2026-02-16",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-19"
+  ],
+  "training_sample_count": 15,
+  "median_seconds": 3002,
+  "observed_range_seconds": [
+    2364,
+    4297
+  ],
+  "holdout_sample_count": 15,
+  "holdout_range_hits": 12,
+  "holdout_range_hit_fraction": 0.8,
+  "median_absolute_error_seconds": 463,
+  "scheduled_baseline_median_absolute_error_seconds": 1460,
+  "scheduled_baseline_seconds": 1586,
+  "coverage": "PARTIAL",
+  "endpoint_stop_join": "UNVERIFIED",
+  "live_eta": null,
+  "wait_seconds": null,
+  "segment_seconds": null,
+  "calibrated_forecast": false,
+  "source_evidence_sha256": "891cf3d685effed3fbe42ec4c25fceb2f78de91189229df2d25549c7efd32b7d",
+  "evidence_archive_sha256": "2e433c3ed0de2a94679037c4e482634fee70d36ec6cd192af94b52cf596a527c",
+  "source_urls": [
+    "https://data.gov.il/he/datasets/ministry_of_transport/bitzua_bus_trip/eafccff0-7552-44ee-8beb-26e5c3d94133",
+    "https://data.gov.il/he/datasets/ministry_of_transport/licensing_bus_system/58593e9b-2d71-4c39-8663-b34ab29607ab",
+    "https://open-bus-stride-api.hasadna.org.il/docs"
+  ],
+  "limitations": "February 2026 retrospective sample only. Historical whole-route recorded durations, not passenger journey times; 15 holdout observations, one recorded extreme retained. No current applicability, stop-pair, passenger wait, crowding, live ETA, or calibrated prediction."
+}

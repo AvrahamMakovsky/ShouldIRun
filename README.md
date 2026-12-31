@@ -1,49 +1,23 @@
-# Should I Run? Android
+# ShouldIRun
 
-Experimental native Android prototype for testing the "Should I Run?" bus reliability idea.
+An experimental transit reliability project for Israel. It compares official public timetables with independently checked historical evidence instead of presenting uncertain observations as a precise live ETA.
 
-This is intentionally smaller than the Python route-lab prototype. The first native build focuses on:
+## Web preview
+The static GitHub Pages frontend lives in `docs/`. Open `docs/index.html` directly for a self-contained historical example (Jerusalem route 509, weekday 15:00-hour departures, February 2026). It does not fetch personal location, send route queries or make live ETA claims. GitHub Pages cannot execute the Python engine.
 
-- default From / To stop codes
-- automatic GTFS stop ID discovery
-- planned GTFS arrivals
-- common-line detection between origin and destination
-- basic SIRI evidence from the origin stop
-- manual refresh
-- a mobile-friendly native Jetpack Compose UI
+## Full web route verifier (local)
+Run `cd backend && python3 -B web_candidate.py` with Python 3. The server binds to loopback only. Enter two public stop codes. It queries public transport data on demand; do not expose the diagnostic backend directly to the public internet. Live or planned evidence is not passenger travel time, and a route-level historical sample is not a stop-level measured journey. Hosted backend integration remains separate.
 
-## Build through GitHub Actions
+## Native Android
+`ShouldIRunAndroid/` holds the earlier Kotlin/Compose prototype source from the tested CI pilot, with empty default stop codes. New historical data presentation is not yet integrated there. Build locally using the Android SDK and compatible Gradle tooling; no signed release APK is bundled.
 
-1. Create a new private GitHub repository.
-2. Upload this project content to the repo root.
-3. Go to the repository's **Actions** tab.
-4. Run **Build Debug APK** manually, or push to `main`.
-5. Download the `should-i-run-debug-apk` artifact.
-6. Install `app-debug.apk` on your Android phone.
+The older `WEB/` and `Android/` directories in the repository are legacy snapshots. The current release paths are `backend/`, `docs/` and `ShouldIRunAndroid/`.
 
-You may need to allow installing apps from unknown sources on the phone.
+## Tests
+From `backend/`: `python3 -B -m unittest discover -v`; `node prior_ui_test.js`; `node history_ui_test.js`; `node archive_ui_test.js`. From `docs/`: `node ../tests/preview-test.js`. These checks are offline and include synthetic browser DOM checks; no actual browser layout or newest Android build is asserted.
 
-## Privacy
+## Public datasets
+- Ministry of Transport: [recorded bus trips](https://data.gov.il/he/datasets/ministry_of_transport/bitzua_bus_trip/eafccff0-7552-44ee-8beb-26e5c3d94133), [route licensing](https://data.gov.il/he/datasets/ministry_of_transport/licensing_bus_system/58593e9b-2d71-4c39-8663-b34ab29607ab), [DataGov terms](https://data.gov.il/he/terms-of-use).
+- [Open Bus / Public Knowledge Workshop STRIDE](https://open-bus-stride-api.hasadna.org.il/docs). Public route-level examples are included to reproduce the tests; no rider identities or private trip records are included.
 
-The default stop codes are currently stored in code for quick personal testing.
-
-Edit this file before publishing publicly:
-
-```text
-app/src/main/java/com/avraam/shouldirun/AppDefaults.kt
-```
-
-## Current limitations
-
-- No map yet.
-- No GPS yet.
-- SIRI-to-public-line mapping is best-effort and depends on what Open Bus returns.
-- This is not an official transit app and should not be used as the only source for time-critical travel decisions.
-
-## Credits
-
-Data/API: Open Bus / Hasadna / Public Knowledge Workshop public API.
-
-Motto:
-
-> The useful app is not the one that repeats official data. The useful app is the one that tells you when official data is probably lying.
+This is independent research, not a government or operator service. Historical aggregate results apply only to the stated sample. Data retains its source terms; the project owner's software-license choice is not yet specified.

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShouldIRun – bus reliability</title>
+<style>
+:root { --bg:#f8fafc; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0; --ok:#047857; --warn:#b45309; --bad:#b91c1c; --blue:#1d4ed8; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif; background:var(--bg); color:var(--text); }
+header { padding:16px 18px; background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+h1 { margin:0; font-size:22px; }
+.sub { color:var(--muted); font-size:13px; margin-top:4px; }
+main { max-width:1180px; margin:0 auto; padding:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:14px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+.grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; align-items:end; }
+label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+input, select { width:100%; padding:9px 10px; border:1px solid #cbd5e1; border-radius:10px; font-size:14px; background:#fff; }
+button { border:0; border-radius:999px; padding:10px 16px; background:#0f766e; color:white; font-weight:700; cursor:pointer; }
+button.secondary { background:#334155; }
+button.small { padding:6px 10px; font-size:12px; }
+button:disabled { opacity:.6; cursor:not-allowed; }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.pill { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; background:#eef2ff; color:#3730a3; font-size:12px; font-weight:650; }
+.pill.ok { background:#ecfdf5; color:var(--ok); }
+.pill.warn { background:#fffbeb; color:var(--warn); }
+.pill.bad { background:#fef2f2; color:var(--bad); }
+.section-title { display:flex; justify-content:space-between; align-items:center; margin:16px 0 8px; }
+h2 { margin:0; font-size:18px; }
+h3 { margin:0 0 8px; font-size:16px; }
+.result { border:1px solid var(--line); border-radius:14px; padding:12px; margin:8px 0; background:#fff; }
+.result.verified { border-left:6px solid var(--ok); }
+.result.ghost { border-left:6px solid var(--warn); }
+.result.siri { border-left:6px solid var(--blue); }
+.result.reject { border-left:6px solid var(--bad); }
+.bigline { font-size:24px; font-weight:800; min-width:60px; }
+.muted { color:var(--muted); }
+.warntext { color:var(--warn); }
+.badtext { color:var(--bad); }
+pre { white-space:pre-wrap; word-break:break-word; background:#0f172a; color:#e2e8f0; padding:12px; border-radius:14px; max-height:360px; overflow:auto; font-size:12px; }
+details { margin-top:8px; }
+summary { cursor:pointer; color:#334155; font-weight:650; }
+.cols { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+ul.compact { margin:6px 0; padding-left:18px; }
+@media (max-width:900px) { .grid { grid-template-columns:1fr 1fr; } .cols { grid-template-columns:1fr; } }
+@media (max-width:520px) { .grid { grid-template-columns:1fr; } }
+
+header{position:static;background:#0f766e;color:#fff} header .sub{color:#e2e8f0} .hero{padding:22px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stat{background:#edf7f5;border-radius:12px;padding:14px;font-size:14px}.stat strong{font-size:28px;display:block}
+a{color:#0f766e} .warning{background:#fff7ed;border-color:#fdba74}
+@media(max-width:520px){.stats{grid-template-columns:1fr}}
+</style></head>
+<body><header><h1>ShouldIRun</h1><div class="sub">Plan with evidence, not just the timetable.</div></header>
+<main>
+<section class="card hero"><div class="pill warn">Public preview · historical data only</div>
+<h2 style="margin-top:14px">How reliable is the bus?</h2>
+<p>Compare issued timetables with previously recorded travel patterns. This preview is an independent public-route example, not a live journey planner.</p>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+<div><label for="origin">From public stop code</label><input id="origin" inputmode="numeric" value="1094"></div>
+<div><label for="dest">To public stop code</label><input id="dest" inputmode="numeric" value="3144"></div>
+<div><label for="hour">Historical departure hour</label><select id="hour"><option value="15">15:00–15:59</option><option value="14">14:00–14:59</option><option value="16">16:00–16:59</option></select></div>
+<div><button id="compare">Compare history</button></div>
+</div><p class="muted">Only the February 2026 route 509 direction 1, weekday 15:00-hour sample is currently supported.</p></section>
+<section class="card" id="metrics" hidden aria-live="polite"><h2>Historical comparison</h2><div class="stats" style="margin:12px 0"><div class="stat">Scheduled<strong id="schedule"></strong></div><div class="stat">Recorded median<strong id="median"></strong></div><div class="stat">Training range<strong id="range" style="font-size:21px"></strong></div></div><p id="holdout"></p></section>
+<section id="historicalRouteReference" class="card" aria-live="polite"></section>
+<section class="card warning"><h3>Not a live estimate</h3><p>The tested Python route engine runs locally. GitHub Pages hosts static HTML; its live API is not connected to this preview. Actual passenger waits, final stop arrivals and today’s ETA are not established.</p></section>
+<section class="card"><h3>Sources</h3><p><a href="https://data.gov.il/he/datasets/ministry_of_transport/bitzua_bus_trip/eafccff0-7552-44ee-8beb-26e5c3d94133">Israel Ministry of Transport: recorded bus trips</a> · <a href="https://data.gov.il/he/datasets/ministry_of_transport/licensing_bus_system/58593e9b-2d71-4c39-8663-b34ab29607ab">route licensing</a> · <a href="https://open-bus-stride-api.hasadna.org.il/docs">Open Bus STRIDE API</a> · <a href="https://data.gov.il/he/terms-of-use">DataGov terms</a></p><p class="muted">Independent research; not affiliated with or endorsed by the government or bus operator. No accounts, location access, analytics or route-query transmission on this preview.</p></section>
+</main><script>
+const DATA={
+  "schema_version": 1,
+  "kind": "HISTORICAL_DESCRIPTIVE_WHOLE_ROUTE_PRIOR",
+  "route": {
+    "operator_id": 16,
+    "office_line_id": 11509,
+    "line": 509,
+    "direction": 1,
+    "alternative": 0,
+    "line_ref": 20272
+  },
+  "origin_stop_code": "1094",
+  "destination_stop_code": "3144",
+  "scheduled_departure_hour_local": 15,
+  "timezone": "Asia/Jerusalem",
+  "training_dates": [
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-25",
+    "2026-02-26"
+  ],
+  "holdout_dates": [
+    "2026-02-15",
+    "2026-02-16",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-19"
+  ],
+  "training_sample_count": 15,
+  "median_seconds": 3002,
+  "observed_range_seconds": [
+    2364,
+    4297
+  ],
+  "holdout_sample_count": 15,
+  "holdout_range_hits": 12,
+  "holdout_range_hit_fraction": 0.8,
+  "median_absolute_error_seconds": 463,
+  "scheduled_baseline_median_absolute_error_seconds": 1460,
+  "scheduled_baseline_seconds": 1586,
+  "coverage": "PARTIAL",
+  "endpoint_stop_join": "UNVERIFIED",
+  "live_eta": null,
+  "wait_seconds": null,
+  "segment_seconds": null,
+  "calibrated_forecast": false,
+  "source_evidence_sha256": "891cf3d685effed3fbe42ec4c25fceb2f78de91189229df2d25549c7efd32b7d",
+  "evidence_archive_sha256": "2e433c3ed0de2a94679037c4e482634fee70d36ec6cd192af94b52cf596a527c",
+  "source_urls": [
+    "https://data.gov.il/he/datasets/ministry_of_transport/bitzua_bus_trip/eafccff0-7552-44ee-8beb-26e5c3d94133",
+    "https://data.gov.il/he/datasets/ministry_of_transport/licensing_bus_system/58593e9b-2d71-4c39-8663-b34ab29607ab",
+    "https://open-bus-stride-api.hasadna.org.il/docs"
+  ],
+  "limitations": "February 2026 retrospective sample only. Historical whole-route recorded durations, not passenger journey times; 15 holdout observations, one recorded extreme retained. No current applicability, stop-pair, passenger wait, crowding, live ETA, or calibrated prediction."
+};
+function qs(id){return document.getElementById(id)}
+function clearHistoricalRouteReference(){
+  const el=qs('historicalRouteReference');
+  if(el) el.textContent='Historical whole-route reference not available for this selection.';
+}
+function renderHistoricalRouteReference(data){
+  clearHistoricalRouteReference();
+  const el=qs('historicalRouteReference'), p=data?.historical_route_reference;
+  if(!el || !p || data.stops?.origin_exact?.code!=='1094' || data.stops?.dest_exact?.code!=='3144' ||
+      qs('origin').value.trim()!=='1094' || qs('dest').value.trim()!=='3144' ||
+      p.schema_version!==1 || p.kind!=='HISTORICAL_DESCRIPTIVE_WHOLE_ROUTE_PRIOR' || p.coverage!=='PARTIAL' ||
+      p.route?.operator_id!==16 || p.route?.office_line_id!==11509 || p.route?.line!==509 ||
+      p.route?.line_ref!==20272 || p.route?.direction!==1 || p.route?.alternative!==0 ||
+      p.origin_stop_code!=='1094' || p.destination_stop_code!=='3144' ||
+      p.timezone!=='Asia/Jerusalem' || p.scheduled_departure_hour_local!==15 ||
+      p.endpoint_stop_join!=='UNVERIFIED' || p.calibrated_forecast!==false ||
+      p.live_eta!==null || p.wait_seconds!==null || p.segment_seconds!==null ||
+      p.training_sample_count!==15 || p.holdout_sample_count!==15 ||
+      JSON.stringify(p.training_dates)!=='["2026-02-22","2026-02-23","2026-02-24","2026-02-25","2026-02-26"]' ||
+      JSON.stringify(p.holdout_dates)!=='["2026-02-15","2026-02-16","2026-02-17","2026-02-18","2026-02-19"]' ||
+      p.evidence_archive_sha256!=='2e433c3ed0de2a94679037c4e482634fee70d36ec6cd192af94b52cf596a527c') return;
+  const range=p.observed_range_seconds, secs=x=>Number.isSafeInteger(x)&&x>0&&x<=86400;
+  if(!Array.isArray(range)||range.length!==2||!range.every(secs)||!secs(p.median_seconds)||
+      range[0]>p.median_seconds||p.median_seconds>range[1]||
+      !secs(p.scheduled_baseline_seconds)||!secs(p.median_absolute_error_seconds)||
+      !secs(p.scheduled_baseline_median_absolute_error_seconds)||
+      !Number.isSafeInteger(p.holdout_range_hits)||p.holdout_range_hits<0||p.holdout_range_hits>15||
+      p.holdout_range_hit_fraction!==p.holdout_range_hits/15) return;
+  const dur=x=>Math.floor(x/60)+'m '+x%60+'s';
+  el.textContent='Historical reference: Superbus 509, Har Hotzvim → Malha, direction 1, February 2026 weekday 15:00-hour departures. '+
+    'Recorded whole-route median '+dur(p.median_seconds)+' (range '+dur(range[0])+'–'+dur(range[1])+', 15 observations). '+
+    'Timetable '+dur(p.scheduled_baseline_seconds)+'. Separate holdout: '+p.holdout_range_hits+'/15 within the historical range; median absolute error '+dur(p.median_absolute_error_seconds)+
+    ' versus timetable '+dur(p.scheduled_baseline_median_absolute_error_seconds)+'. Historical data only: not current applicability, passenger duration, wait, segment time or live ETA.';
+}
+
+function clearComparison(){
+  clearHistoricalRouteReference();qs('metrics').hidden=true;
+  for(const id of ['schedule','median','range','holdout'])qs(id).textContent='';
+}
+function compare(){
+  clearComparison();const o=qs('origin').value.trim(),d=qs('dest').value.trim(),h=qs('hour').value;
+  if(o!=='1094'||d!=='3144'||h!=='15')return;
+  renderHistoricalRouteReference({stops:{origin_exact:{code:o},dest_exact:{code:d}},historical_route_reference:DATA});
+  if(!qs('historicalRouteReference').textContent.startsWith('Historical reference:'))return;
+  const dur=x=>Math.floor(x/60)+'m '+x%60+'s';
+  qs('schedule').textContent=dur(DATA.scheduled_baseline_seconds);
+  qs('median').textContent=dur(DATA.median_seconds);
+  qs('range').textContent=DATA.observed_range_seconds.map(dur).join(' – ');
+  qs('holdout').textContent='Separate holdout: '+DATA.holdout_range_hits+'/'+DATA.holdout_sample_count+' recorded durations fell within the reference range; median absolute error '+dur(DATA.median_absolute_error_seconds)+' versus '+dur(DATA.scheduled_baseline_median_absolute_error_seconds)+' for the timetable.';
+  qs('metrics').hidden=false;
+}
+for(const id of ['origin','dest','hour'])qs(id).addEventListener('input',clearComparison);
+qs('compare').addEventListener('click',compare);
+compare();
+</script></body></html>

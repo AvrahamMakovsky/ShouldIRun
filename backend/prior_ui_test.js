@@ -1,0 +1,18 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const code=fs.readFileSync('web_candidate.py','utf8').split('<script>')[1].split('</script>')[0];
+const callbacks={}, nodes={origin:{value:'1094'},dest:{value:'3144'},historicalRouteReference:{textContent:''},historical:{},archivedProgress:{}};
+for(const id of ['origin','dest']) nodes[id].addEventListener=(event,fn)=>callbacks[id+event]=fn;
+const ctx={document:{getElementById:id=>nodes[id]},window:{addEventListener:(event,fn)=>callbacks[event]=fn}};
+vm.createContext(ctx);vm.runInContext(code,ctx);callbacks.load();
+const p=JSON.parse(fs.readFileSync('historical-prior-509.json','utf8')),stops={origin_exact:{code:'1094'},dest_exact:{code:'3144'}};
+let n=0;const run=(data)=>{ctx.renderHistoricalRouteReference(data);return nodes.historicalRouteReference.textContent};
+const check=(data,rx)=>{assert.match(run(data),rx);n++};
+const good={stops,historical_route_reference:p};
+check(good,/median 50m 2s .*39m 24s–71m 37s.*12\/15.*7m 43s versus timetable 24m 20s.*not current applicability/);
+check({stops},/not available/);
+for(const change of [{coverage:'UNAVAILABLE'},{live_eta:10},{wait_seconds:0},{segment_seconds:0},{calibrated_forecast:true},{route:{...p.route,direction:2}},{route:{...p.route,line:480}},{route:{...p.route,operator_id:1}},{origin_stop_code:'1095'},{scheduled_departure_hour_local:14},{endpoint_stop_join:'VERIFIED'},{training_dates:[]},{holdout_dates:[]},{training_sample_count:0},{holdout_range_hits:16},{holdout_range_hit_fraction:1},{median_seconds:'3002'},{observed_range_seconds:[4000,1000]},{median_absolute_error_seconds:-1},{evidence_archive_sha256:'bad'}])check({stops,historical_route_reference:{...p,...change}},/not available/);
+check({...good,stops:{origin_exact:{code:'3144'},dest_exact:{code:'1094'}}},/not available/);
+nodes.dest.value='3145';check(good,/not available/);nodes.dest.value='3144';
+check(good,/Historical reference/);callbacks.origininput();assert.match(nodes.historicalRouteReference.textContent,/not available/);n++;
+check(good,/Historical reference/);ctx.swapStops();assert.match(nodes.historicalRouteReference.textContent,/not available/);n++;check(good,/not available/);
+console.log(n+' historical whole-route UI checks passed (fake DOM)');
