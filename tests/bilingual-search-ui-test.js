@@ -1,0 +1,22 @@
+const vm=require('node:vm'),assert=require('node:assert/strict'),fs=require('node:fs'),zlib=require('node:zlib');
+const day='2026-12-31';function el(){return{value:'',hidden:false,disabled:false,checked:true,children:[],events:{},_t:'',set textContent(x){this._t=x;this.children=[];if(x==='')this.value=''},get textContent(){return this._t},appendChild(x){this.children.push(x)},addEventListener(n,f){this.events[n]=f},setAttribute(){}}}
+const ids=['planDate','planTime','planPanel','historyPanel','planTab','historyTab','planGo','planResults','planCards','plannerStatus','planCoverage','planTransfers','planFrom','planFromCity','planFromStop','fromStatus','findFrom','stopCardsFrom','dirFrom','suggestFrom','planTo','planToCity','planToStop','toStatus','findTo','stopCardsTo','dirTo','suggestTo','clearCatalog'];
+const E=Object.fromEntries(ids.map(x=>[x,el()]));
+const ix=require('../docs/stop-index.js').create(JSON.parse(zlib.gunzipSync(fs.readFileSync('stop-index.json.gz'))));let calls=[];
+const stops=[{id:77,code:1094,name:'קרית מדע ב',city:'ירושלים',date:day,lat:31.8,lon:35.2},{id:88,code:3144,name:'חניון רכבת מלחה/הורדה',city:'ירושלים',date:day,lat:31.8003,lon:35.2}];
+let corrupt=false;
+const ctx={document:{getElementById:k=>E[k],createElement:el},ShouldIRunStopIndex:{load:async()=>ix},fetch:async u=>{const x=new URL(u);calls.push(x);const code=x.searchParams.get('code');return {ok:true,text:async()=>JSON.stringify(stops.filter(r=>!code||String(r.code)===code).map(r=>corrupt?{...r,city:'חיפה'}:r))}},URL,Intl,Date,AbortController,setTimeout,clearTimeout};
+vm.runInNewContext(fs.readFileSync('route-planner.js','utf8'),ctx);
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{E.planDate.value=day;E.planTime.value='15:00';E.planFrom.value='science camp b';E.planFrom.events.input();await pause(600);
+assert.equal(calls.length,0);
+assert.match(E.fromStatus.textContent,/matching stops/);
+const row=E.suggestFrom.children.find(x=>x.textContent.includes('1094'));
+assert(row);assert.match(row.textContent,/Science Campus B/);assert.match(row.children[0].textContent,/Jerusalem/);
+await row.events.click();assert.equal(calls.length,1);assert.equal(calls[0].searchParams.get('code'),'1094');assert.equal(E.planFromCity.value,'ירושלים');assert.equal(E.planFromStop.value,'0');assert.match(E.fromStatus.textContent,/Stop verified/);
+E.planTo.value='malha jeru';E.planTo.events.input();await pause(600);assert.equal(calls.length,1);
+const dest=E.suggestTo.children.find(x=>x.textContent.includes('3144'));assert(dest);await dest.events.click();assert.equal(E.planToCity.value,'ירושלים');assert.equal(E.planToStop.value,'0');
+E.planTo.value='malha';E.planTo.events.input();assert.equal(E.planToCity.value,'');await pause(600);corrupt=true;
+await E.suggestTo.children.find(x=>x.textContent.includes('3144')).events.click();assert.equal(E.planToStop.value,'');assert.match(E.toStatus.textContent,/Could not verify/);
+E.planDate.value='2027-01-01';E.planDate.events.input();assert.equal(E.planFrom.value,'1094');assert.equal(E.planFromStop.value,'');
+console.log('18 bilingual UI assertions: instant index, city detection, exact dated identity, stale source rejection and date change')})().catch(e=>{console.error(e);process.exitCode=1});

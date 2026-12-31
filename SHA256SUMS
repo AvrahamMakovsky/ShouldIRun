@@ -1,5 +1,5 @@
 d61ecc9cf78dd9129e7f3b24767dd089d6038f47b2c650ba9dc8c94d2be75b8f  ./.gitignore
-c83e82bc769c0217c1e0891787b0211e8ce801e8cbdfdd4485a304d7c1536029  ./README.md
+9d52d6ab8b49d793dbc2550e726b612f044aefeddcef570c17368b1293c37b2c  ./README.md
 2caeca19541b76b6553886486ebfcc838a24551becaa71174721c21f29e1a161  ./ShouldIRunAndroid/.gitignore
 4020263d3958508fbe863013e21ba00fad1b8367017ba33e116888991d110d9e  ./ShouldIRunAndroid/README.md
 7fe2502b0aaf4cd18f6925d902a61b719e7d36bd85e3bc930d00c339252b348b  ./ShouldIRunAndroid/app/build.gradle.kts
@@ -41,13 +41,18 @@ bc368d0d54cb348ab17a7de25edfd51f60094e4c4eb4e2927b4d185fe41776da  ./backend/test
 d3ba9f9ed7016e17a1545573dc5cf7f4e1948eb746d088d7918ee6f5447ac417  ./backend/web_candidate.py
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./docs/.nojekyll
 6943ca1f155f2443146298bdbb70f41c3ef81ddda6a5b9742a9ee858328ec755  ./docs/catalog-cache.js
-507771415117dc3a70a26ead069b915e149062c6675ad31438e276890beaad45  ./docs/index.html
+dbd7f4028b1f8e3e7663658a061c9a317b06358cef3542f0d7fd0aa418c0b128  ./docs/index.html
 12b8a8c94ef81e8b0653b2f36bb7c371d58a84c76d6c6ac0469fe4a68728f9bd  ./docs/route-explorer.js
-bd2db74d2b8036e7b1e10d14823a2c351b491f25f61d248cde8ae26547f96dd9  ./docs/route-planner.js
+4046ba2f154b41c12135fbb629a86d4fe1c76f3871ba597406cea80285685152  ./docs/route-planner.js
+bc5e1f4b4b261f60e9932d0b33623772db6b50c21ec60e4e3a41f2f56ae51e22  ./docs/stop-index.js
+24e40581552525d01f0236c664a8242f728cda75ba34e20ff999fa6c2fdf7f3f  ./docs/stop-index.json.gz
+2a41e1dbbe66f1cbb2e41bff2f111e8f8b79ff596233538e570709983190d793  ./tests/bilingual-search-ui-test.js
 7a6bff48773ea10624f1b42dc15135217e44fdc2a67b292a4960835b4a13d250  ./tests/catalog-cache-test.js
 fb2f0f43372f7f4331ae5a0b90ef26957dd67dd7307886afdf78822e7e06dfda  ./tests/preview-test.js
 3b38f8eea7bd1ac9f74883fde8d53dd806ba3c3852e6043b9f14b24cf059ca39  ./tests/route-explorer-multiday-ui-test.js
 33a1a3520031071f4108002c935eca03c990e3b772b908769b4dca15338606f7  ./tests/route-explorer-test.js
 7c8c90a0636acb5d049ee5f044d7dcfea293474e801ff745a01da3a0e489a623  ./tests/route-planner-test.js
 a6b7e44085a9f1b02750e4e20f7189cb511e1bd2d60edff469d610fea60e82de  ./tests/route-planner-ui-test.js
+51b68ce05f49a2416de5ae971e66d898eb6721fa03660dcdc86a23a6faa70ca6  ./tests/stop-index-test.js
 6895c43d3fbbb2dd708ece4bbe6eb30dd5d0a4b5de102335d579c5d917b30490  ./tests/stop-search-ui-test.js
+430056ccfb74a996db64b74d592e28c3c86da9a3267a9a8f255864cba2bc8f6d  ./tools/build_stop_index.py
