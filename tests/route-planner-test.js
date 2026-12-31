@@ -48,3 +48,15 @@ test(()=>assert.equal(a.nameMatch('מלחה','כנפי נשרים'),false));
 test(()=>{const x=a.filterStops([{...S(A),name:'יפו/שרי ישראל',lat:31.8,lon:35.2},{...S(B),name:'שרי ישראל/יפו',lat:31.8001,lon:35.2}],'יפו שרי',day,'ירושלים');assert.equal(x.matches.length,2);assert.notEqual(x.matches[0].id,x.matches[1].id);assert.match(a.relative(x.matches[1],x.matches[0]),/m [NS] of stop/)});
 test(()=>assert.equal(a.relative(A,B),''));
 console.log('6 additional name-order, stop identity and location checks passed');
+
+const A2=stop(78,1095,'Reversed origin'),B2=stop(89,3145,'Reversed destination');
+const fastA=r(A2,101,44,555,'74',1,5),fastB=r(B2,102,44,555,'74',6,20);
+const wrongA=r(A2,103,55,666,'18',9,0),wrongB=r(B,104,55,666,'18',1,2);
+test(()=>assert.equal(a.rankPairs([A,A2],[B,B2],[oa,fastA,wrongA],[db,fastB,wrongB],day,at)[0].a.id,A2.id));
+test(()=>assert.equal(a.rankPairs([A,A2],[B,B2],[oa,fastA,wrongA],[db,fastB,wrongB],day,at)[0].b.id,B2.id));
+test(()=>assert.equal(a.rankPairs([A],[B,B2],[oa,fastA],[db,fastB],day,at)[0].a.id,A.id));
+test(()=>assert.equal(a.rankPairs([A2],[B],[wrongA],[wrongB],day,at).length,0));
+test(()=>assert.equal(a.rankPairs([A2],[B2],[fastA],[{...fastB,gtfs_stop__code:999}],day,at).length,0));
+test(()=>assert.equal(a.rankPairs([A],[A],[oa],[oa],day,at).length,0));
+test(()=>assert.equal(a.rankPairs([A2],[B2],[fastA,fastA],[fastB],day,at).length,0));
+console.log('7 smart stop-pair ranking and exact identity checks passed');
