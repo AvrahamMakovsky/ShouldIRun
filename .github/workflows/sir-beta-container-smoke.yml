@@ -1,4 +1,4 @@
-name: ShouldIRun Render recipe acceptance
+name: ShouldIRun compact cache acceptance
 on:
   push:
     branches: [sir-beta-container-smoke-20270101]
