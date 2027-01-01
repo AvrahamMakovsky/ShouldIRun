@@ -4,7 +4,6 @@ import {gunzipSync,createGunzip} from 'node:zlib';
 import {createInterface} from 'node:readline';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {places} from './place-search.mjs';
 const root=fileURLToPath(new URL('.',import.meta.url)), N=256;
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0)%N};
 function csv(s){let a=[],v='',q=false;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'&&s[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c===','){a.push(v);v=''}else if(c==='"'&&v==='')q=true;else v+=c}if(q)throw Error('invalid CSV');a.push(v);return a}
@@ -37,17 +36,19 @@ if(!provenance||typeof provenance!=='object'||Array.isArray(provenance)||Object.
  !['STATIC_SNAPSHOT_NOT_LIVE_ETA','SYNTHETIC_TEST_ONLY'].includes(provenance.data_kind)||
  !Number.isSafeInteger(provenance.invalid_trips)||provenance.invalid_trips<0||
  typeof provenance.gtfs_revision!=='string'||!/^[0-9a-f]{64}$/.test(provenance.gtfs_revision)||
- typeof provenance.osm_revision!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(provenance.osm_revision)||
- Number.isNaN(Date.parse(provenance.osm_revision))||new Date(provenance.osm_revision).toISOString().slice(0,10)!==provenance.osm_revision)throw Error('invalid data provenance');
+ (provenance.osm_revision!==null&&(typeof provenance.osm_revision!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(provenance.osm_revision)||
+ Number.isNaN(Date.parse(provenance.osm_revision))||new Date(provenance.osm_revision).toISOString().slice(0,10)!==provenance.osm_revision)))throw Error('invalid data provenance');
+const placeAvailable=provenance.osm_revision!==null;
+const places=placeAvailable?(await import('./place-search.mjs')).places:null;
 const base=()=>({gtfs_revision:provenance.gtfs_revision,data_kind:provenance.data_kind});
 function query(raw){if(raw.length>1024||!raw.startsWith('/')||raw.startsWith('//')||raw.includes('#'))throw new RangeError('path');const u=new URL(raw,'http://localhost');const p=u.searchParams;
   const fields=expected=>{if([...p.keys()].length!==expected.length||expected.some(k=>p.getAll(k).length!==1||!p.get(k)))throw new RangeError('parameters')};
-  if(u.pathname==='/health'){fields([]);return {...base(),status:'ready',invalid_trips:provenance.invalid_trips}}
+  if(u.pathname==='/health'){fields([]);return {...base(),status:'ready',invalid_trips:provenance.invalid_trips,place_search_available:placeAvailable}}
   if(u.pathname==='/direct'){fields(['from','to','date','time']);return {...base(),routes:direct(p.get('from'),p.get('to'),p.get('date'),p.get('time')),coverage:'direct scheduled bus rides on selected GTFS service day; no transfers, walking, or observed arrival time'}}
   if(u.pathname==='/shape'){fields(['id']);const id=p.get('id');if(!/^[a-zA-Z0-9_-]{1,60}$/.test(id))throw new RangeError('id');const rows=keyed('shapes',id).sort((a,b)=>Number(a[3])-Number(b[3]));return {...base(),complete:rows.length<=10000,coordinates:rows.slice(0,10000).map(r=>[Number(r[2]),Number(r[1])])}}
   return null
 }
-async function post(path,obj){if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new RangeError('body');if(path==='/stops'){if(Object.keys(obj).length!==1||typeof obj.q!=='string'||!obj.q)throw new RangeError('query');return {...base(),stops:stopSearch(obj.q)}}if(path==='/nearby'){if(Object.keys(obj).some(k=>!['lat','lon','radius'].includes(k))||typeof obj.lat!=='number'||typeof obj.lon!=='number'||(obj.radius!==undefined&&typeof obj.radius!=='number'))throw new RangeError('coordinates');return {...base(),stops:nearby(obj.lat,obj.lon,obj.radius),distance_kind:'straight_line_not_walking'}}if(path==='/places'){if(Object.keys(obj).some(k=>!['q','city'].includes(k))||typeof obj.q!=='string'||!obj.q||(obj.city!==undefined&&typeof obj.city!=='string'))throw new RangeError('query');return {...base(),osm_revision:provenance.osm_revision,attribution:provenance.data_kind==='SYNTHETIC_TEST_ONLY'?'Invented test fixture; not OSM data':'© OpenStreetMap contributors (ODbL): https://www.openstreetmap.org/copyright',places:await places(obj.q,obj.city??'',nearby),distance_kind:'straight_line_not_walking'}}return null}
+async function post(path,obj){if(!obj||typeof obj!=='object'||Array.isArray(obj))throw new RangeError('body');if(path==='/stops'){if(Object.keys(obj).length!==1||typeof obj.q!=='string'||!obj.q)throw new RangeError('query');return {...base(),stops:stopSearch(obj.q)}}if(path==='/nearby'){if(Object.keys(obj).some(k=>!['lat','lon','radius'].includes(k))||typeof obj.lat!=='number'||typeof obj.lon!=='number'||(obj.radius!==undefined&&typeof obj.radius!=='number'))throw new RangeError('coordinates');return {...base(),stops:nearby(obj.lat,obj.lon,obj.radius),distance_kind:'straight_line_not_walking'}}if(path==='/places'){if(Object.keys(obj).some(k=>!['q','city'].includes(k))||typeof obj.q!=='string'||!obj.q||(obj.city!==undefined&&typeof obj.city!=='string'))throw new RangeError('query');if(!placeAvailable)return {...base(),osm_revision:null,available:false,reason:'geographic place index not installed',places:[]};return {...base(),available:true,osm_revision:provenance.osm_revision,attribution:provenance.data_kind==='SYNTHETIC_TEST_ONLY'?'Invented test fixture; not OSM data':'© OpenStreetMap contributors (ODbL): https://www.openstreetmap.org/copyright',places:await places(obj.q,obj.city??'',nearby),distance_kind:'straight_line_not_walking'}}return null}
 function parseBody(raw){
   const obj=JSON.parse(raw);
   const keys=new Set();
@@ -71,7 +72,7 @@ const server=createServer({requestTimeout:5000,headersTimeout:5000,maxHeaderSize
     if(req.headers.origin!==allowedOrigin||!['GET','POST'].includes(req.headers['access-control-request-method'])||!['','content-type'].includes((req.headers['access-control-request-headers']??'').toLowerCase())||!['/health','/direct','/shape','/stops','/nearby','/places'].includes((req.url??'').split('?')[0])){res.writeHead(403,cors);return res.end()}
     res.writeHead(204,{...cors,'Access-Control-Allow-Methods':'GET, POST','Access-Control-Allow-Headers':'Content-Type','Access-Control-Max-Age':'300'});return res.end();
   }
-  if(req.method==='POST'){try{if(!['/stops','/nearby','/places'].includes(req.url)){status=405;body={error:'method not allowed'}}else{if(req.headers['content-type']!=='application/json'||!/^\d{1,3}$/.test(req.headers['content-length']??'')||+req.headers['content-length']>512||+req.headers['content-length']<1)throw new RangeError('body');let bytes=0,parts=[];for await(const part of req){bytes+=part.length;if(bytes>512)throw new RangeError('size');parts.push(part)}if(bytes!==+req.headers['content-length'])throw new RangeError('length');body=await post(req.url,parseBody(Buffer.concat(parts).toString()));}}catch(e){status=400;body={error:'invalid body'}}}
+  if(req.method==='POST'){try{if(!['/stops','/nearby','/places'].includes(req.url)){status=405;body={error:'method not allowed'}}else{if(req.headers['content-type']!=='application/json'||!/^\d{1,3}$/.test(req.headers['content-length']??'')||+req.headers['content-length']>512||+req.headers['content-length']<1)throw new RangeError('body');let bytes=0,parts=[];for await(const part of req){bytes+=part.length;if(bytes>512)throw new RangeError('size');parts.push(part)}if(bytes!==+req.headers['content-length'])throw new RangeError('length');body=await post(req.url,parseBody(Buffer.concat(parts).toString()));if(req.url==='/places'&&body.available===false)status=503;}}catch(e){status=400;body={error:'invalid body'}}}
   else if(req.method!=='GET'){status=405;body={error:'method not allowed'}}else try{body=query(req.url);if(!body){status=404;body={error:'not found'}}}catch(e){status=e instanceof RangeError?400:503;body={error:status===400?'invalid query':'cache unavailable'}}
   let out=JSON.stringify(body);if(Buffer.byteLength(out)>1048576){status=503;out='{"error":"response unavailable"}'}
   res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Connection':'close',...cors});res.end(out)

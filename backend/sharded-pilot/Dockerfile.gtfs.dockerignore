@@ -1,0 +1,10 @@
+*
+!Dockerfile
+!Dockerfile.gtfs
+!build-gtfs.mjs
+!build-shards.mjs
+!build-stop-index.mjs
+!build-stop-search.mjs
+!finalize-gtfs-only.mjs
+!sharded-api.mjs
+!place-search.mjs

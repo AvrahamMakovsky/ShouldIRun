@@ -1,0 +1,52 @@
+name: ShouldIRun official GTFS-only container acceptance
+on:
+  push:
+    branches: [sir-node-synthetic-ci-20270101]
+    paths: ['.github/workflows/sir-node-gtfs-host-ci.yml']
+permissions:
+  contents: read
+jobs:
+  official-gtfs:
+    if: github.ref == 'refs/heads/sir-node-synthetic-ci-20270101'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend/sharded-pilot
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build official snapshot locally on ephemeral runner
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -f Dockerfile.gtfs --build-arg GTFS_SHA256=cb4b189fad569c85a29c70830c29eaa5c608b5d5ab411672a440bf6fbca1511d -t sir-gtfs-only .
+          docker image inspect sir-gtfs-only --format 'IMAGE_ID={{.Id}} BYTES={{.Size}}'
+      - name: Check runtime at free host limits without publishing
+        run: |
+          set -euo pipefail
+          docker run -d --name sir-gtfs-only --memory 512m --cpus 0.1 --read-only -p 127.0.0.1:18083:10000 sir-gtfs-only
+          finish(){ docker inspect sir-gtfs-only --format 'STATE={{json .State}}' || true; docker logs sir-gtfs-only || true; docker rm -f sir-gtfs-only >/dev/null 2>&1 || true; }
+          trap finish EXIT
+          ready=false
+          for attempt in $(seq 1 60); do
+            if curl -fsS --max-time 2 http://127.0.0.1:18083/health; then ready=true; break; fi
+            if [ "$(docker inspect sir-gtfs-only --format '{{.State.Running}}')" != true ]; then exit 1; fi
+            sleep 1
+          done
+          test "$ready" = true
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const base='http://127.0.0.1:18083';
+          const get=async p=>{const r=await fetch(base+p);assert.equal(r.status,200);return r.json()};
+          const post=async(p,x,s=200)=>{const r=await fetch(base+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(x)});assert.equal(r.status,s);return r.json()};
+          const h=await get('/health');assert.equal(h.gtfs_revision,'cb4b189fad569c85a29c70830c29eaa5c608b5d5ab411672a440bf6fbca1511d');assert.equal(h.place_search_available,false);assert.equal(h.invalid_trips,474);
+          const a=await get('/direct?from=42012&to=10357&date=2027-01-03&time=15:00:00');assert.equal(a.routes.length,6);assert.equal(a.routes[0].route_id,20272);assert.equal(a.routes[0].dep,54600);assert.equal(a.routes[0].arr,56186);
+          const b=await get('/direct?from=10357&to=42012&date=2027-01-03&time=15:00:00');assert.equal(b.routes.length,0);
+          assert.ok((await get('/shape?id=159664')).coordinates.length>2);
+          assert.ok((await post('/stops',{q:'1094'})).stops.some(s=>s.id===42012));
+          const p=await post('/places',{q:'Jerusalem'},503);assert.equal(p.available,false);assert.equal(p.osm_revision,null);
+          console.log('Six official-data runtime assertions passed; no data artifact or registry upload.');
+          JS
+          docker stats --no-stream --format 'MEMORY={{.MemUsage}}'
