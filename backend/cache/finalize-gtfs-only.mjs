@@ -1,0 +1,11 @@
+import {readFileSync,writeFileSync,existsSync,statSync} from 'node:fs';
+import {join} from 'node:path';
+const [,,root,expected]=process.argv;
+if(!root||!expected||!/^[0-9a-f]{64}$/.test(expected))throw Error('usage: finalize-gtfs-only.mjs OUTPUT_DIR EXPECTED_SHA256');
+const receipt=JSON.parse(readFileSync(join(root,'gtfs-build-receipt.json'),'utf8'));
+if(receipt.schema!==1||receipt.gtfs_revision!==expected||receipt.data_kind!=='STATIC_SNAPSHOT_NOT_LIVE_ETA'||!Number.isSafeInteger(receipt.invalid_trips)||receipt.invalid_trips<0||!Number.isSafeInteger(receipt.trip_count)||receipt.trip_count<=receipt.invalid_trips||!Number.isSafeInteger(receipt.valid_stop_times)||receipt.valid_stop_times<2)throw Error('invalid build receipt');
+const paths=['metadata/trips.csv.gz','metadata/routes.csv.gz','metadata/calendar.csv.gz','metadata/stop-search.json.gz',...['shapes','stop-index'].flatMap(dir=>Array.from({length:256},(_,i)=>`${dir}/${i}.csv.gz`))];
+for(const p of paths)if(!statSync(join(root,p)).isFile()||statSync(join(root,p)).size<20)throw Error('missing or invalid shard '+p);
+const out=join(root,'runtime-data.json');if(existsSync(out))throw Error('runtime manifest already exists');
+writeFileSync(out,JSON.stringify({schema:1,gtfs_revision:expected,osm_revision:null,invalid_trips:receipt.invalid_trips,data_kind:'STATIC_SNAPSHOT_NOT_LIVE_ETA'}),{flag:'wx'});
+console.log('GTFS_ONLY_RUNTIME_READY; place search disabled; files='+paths.length);

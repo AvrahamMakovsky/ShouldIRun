@@ -1,31 +1,17 @@
-# Render beta: rebuild read-only official public source snapshots in the build stage.
-FROM python:3.12-slim AS snapshot
+# Private image build: source-only repository, official GTFS downloaded by the builder.
+FROM node:22-bookworm-slim AS builder
 WORKDIR /build
-RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 libstdc++6 zlib1g && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir osmium==4.4.0 && python -c 'import osmium'
-COPY gtfs_cache.py osm_places.py ./
-RUN python - <<'PY'
-import hashlib, pathlib, shutil, urllib.request
-for url, name, expected in [
-    ('https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip', 'gtfs.zip', 'cb4b189fad569c85a29c70830c29eaa5c608b5d5ab411672a440bf6fbca1511d'),
-    ('https://download.geofabrik.de/asia/israel-and-palestine/israel-and-palestine-261230.osm.pbf', 'osm.pbf', '3595a86e210add188055e09dad6ddac52a08eb38e6d70d90532966d92478fa1b'),
-]:
-    with urllib.request.urlopen(url,timeout=60) as response, open(name,'wb') as output:
-        shutil.copyfileobj(response,output, length=1024*1024)
-    with open(name,'rb') as f:
-        actual=hashlib.file_digest(f,'sha256').hexdigest()
-    if actual!=expected: raise SystemExit(f'Official source changed: {name}; requalification required')
-    print(f'{name}: verified exact public input {pathlib.Path(name).stat().st_size} bytes')
-PY
-RUN mkdir -p /build/data && python -B gtfs_cache.py gtfs.zip data/gtfs.sqlite 2026-12-31T17:46:17Z && python -B osm_places.py osm.pbf data/osm.sqlite 2026-12-30
-FROM python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates unzip && rm -rf /var/lib/apt/lists/*
+COPY build-gtfs.mjs build-shards.mjs build-stop-index.mjs build-stop-search.mjs finalize-gtfs-only.mjs sharded-api.mjs place-search.mjs Dockerfile ./
+ARG GTFS_SHA256=cb4b189fad569c85a29c70830c29eaa5c608b5d5ab411672a440bf6fbca1511d
+RUN test -n "${GTFS_SHA256}" && curl --fail --show-error --silent --proto '=https' --max-time 180 -o gtfs.zip https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip && node build-gtfs.mjs gtfs.zip "${GTFS_SHA256}" /output && node finalize-gtfs-only.mjs /output "${GTFS_SHA256}" && rm gtfs.zip
+FROM node:22-bookworm-slim
 WORKDIR /app
-RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 libstdc++6 zlib1g && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir osmium==4.4.0 && python -c 'import osmium'
-COPY cache_api.py gtfs_cache.py osm_places.py public_api.py /app/
-COPY --from=snapshot --chmod=0444 /build/data/gtfs.sqlite /app/data/gtfs.sqlite
-COPY --from=snapshot --chmod=0444 /build/data/osm.sqlite /app/data/osm.sqlite
-USER 65532:65532
-ENV PYTHONDONTWRITEBYTECODE=1 PORT=10000
+COPY --from=builder /output/sharded-api.mjs /output/runtime-data.json ./
+COPY --from=builder /output/metadata ./metadata
+COPY --from=builder /output/shapes ./shapes
+COPY --from=builder /output/stop-index ./stop-index
+ENV HOST=0.0.0.0 PORT=10000
+USER node
 EXPOSE 10000
-CMD ["python","-B","public_api.py","/app/data/gtfs.sqlite","/app/data/osm.sqlite","--host","0.0.0.0","--concurrency","4"]
+CMD ["node","--max-old-space-size=256","sharded-api.mjs"]
