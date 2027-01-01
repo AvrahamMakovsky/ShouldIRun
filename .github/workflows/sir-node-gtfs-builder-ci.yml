@@ -1,0 +1,26 @@
+name: ShouldIRun repeatable Node GTFS builder acceptance
+on:
+  push:
+    branches: [sir-node-synthetic-ci-20270101]
+    paths: ['.github/workflows/sir-node-gtfs-builder-ci.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic-builder:
+    if: github.ref == 'refs/heads/sir-node-synthetic-ci-20270101'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    defaults:
+      run:
+        shell: bash
+        working-directory: backend/sharded-pilot
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify repeatable builder with invented feed only
+        run: |
+          set -euo pipefail
+          node --version
+          node test-gtfs-builder.mjs
+          echo 'No live feed downloaded, artifact upload, registry push or deployment.'
