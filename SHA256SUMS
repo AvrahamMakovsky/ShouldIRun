@@ -48,7 +48,7 @@ bc368d0d54cb348ab17a7de25edfd51f60094e4c4eb4e2927b4d185fe41776da  ./backend/test
 d3ba9f9ed7016e17a1545573dc5cf7f4e1948eb746d088d7918ee6f5447ac417  ./backend/web_candidate.py
 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  ./docs/.nojekyll
 6943ca1f155f2443146298bdbb70f41c3ef81ddda6a5b9742a9ee858328ec755  ./docs/catalog-cache.js
-dbd7f4028b1f8e3e7663658a061c9a317b06358cef3542f0d7fd0aa418c0b128  ./docs/index.html
+c413b88b745e66d5db48a44816babc0e4d0678a9754834478ac7a775152a0e26  ./docs/index.html
 12b8a8c94ef81e8b0653b2f36bb7c371d58a84c76d6c6ac0469fe4a68728f9bd  ./docs/route-explorer.js
 4046ba2f154b41c12135fbb629a86d4fe1c76f3871ba597406cea80285685152  ./docs/route-planner.js
 bc5e1f4b4b261f60e9932d0b33623772db6b50c21ec60e4e3a41f2f56ae51e22  ./docs/stop-index.js
@@ -63,3 +63,5 @@ a6b7e44085a9f1b02750e4e20f7189cb511e1bd2d60edff469d610fea60e82de  ./tests/route-
 51b68ce05f49a2416de5ae971e66d898eb6721fa03660dcdc86a23a6faa70ca6  ./tests/stop-index-test.js
 6895c43d3fbbb2dd708ece4bbe6eb30dd5d0a4b5de102335d579c5d917b30490  ./tests/stop-search-ui-test.js
 430056ccfb74a996db64b74d592e28c3c86da9a3267a9a8f255864cba2bc8f6d  ./tools/build_stop_index.py
+98ea1f66e6200d4e8b0f7ce40ed422fd8a7bd5ba1047f24b50deaec7bbabc89c  ./docs/clear-inputs.js
+1491ffba0ebef836e55bc10644a526ae5e4ff2511019161978d7d11211a53dab  ./tests/clear-inputs-ui-test.js
