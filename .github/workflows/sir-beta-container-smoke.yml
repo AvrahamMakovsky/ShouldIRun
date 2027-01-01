@@ -1,4 +1,4 @@
-name: ShouldIRun corrected full-data container smoke
+name: ShouldIRun Render recipe acceptance
 on:
   push:
     branches: [sir-beta-container-smoke-20270101]
@@ -25,21 +25,10 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install --disable-pip-version-check osmium==4.4.0
           .venv/bin/python -m unittest -v test_gtfs_cache test_osm_places test_public_api
-      - name: Rebuild pinned public inputs and verify data
-        run: |
-          set -euo pipefail
-          mkdir -p data
-          curl --fail --location --max-time 150 --retry 0 https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip -o /tmp/sir-gtfs.zip
-          curl --fail --location --max-time 150 --retry 0 https://download.geofabrik.de/asia/israel-and-palestine/israel-and-palestine-261230.osm.pbf -o /tmp/sir-osm.pbf
-          echo 'cb4b189fad569c85a29c70830c29eaa5c608b5d5ab411672a440bf6fbca1511d  /tmp/sir-gtfs.zip' | sha256sum -c -
-          echo '3595a86e210add188055e09dad6ddac52a08eb38e6d70d90532966d92478fa1b  /tmp/sir-osm.pbf' | sha256sum -c -
-          .venv/bin/python gtfs_cache.py /tmp/sir-gtfs.zip data/gtfs.sqlite 2026-12-31T17:46:17Z
-          .venv/bin/python osm_places.py /tmp/sir-osm.pbf data/osm.sqlite 2026-12-30
-          sha256sum data/gtfs.sqlite data/osm.sqlite > /tmp/sir-db-sha.txt
       - name: Build and smoke-test without publishing
         run: |
           set -euo pipefail
-          docker build --platform linux/amd64 -t sir-beta-smoke .
+          docker build --platform linux/amd64 -f Dockerfile.render -t sir-beta-smoke .
           docker image inspect sir-beta-smoke --format 'IMAGE_ID={{.Id}} BYTES={{.Size}}'
           docker run -d --name sir-beta-smoke --memory 512m --cpus 0.1 --read-only --env PORT=10000 -p 127.0.0.1:18082:10000 sir-beta-smoke
           finish() {
@@ -48,7 +37,8 @@ jobs:
             docker rm -f sir-beta-smoke >/dev/null 2>&1 || true
           }
           trap finish EXIT
+          docker exec sir-beta-smoke sha256sum /app/data/gtfs.sqlite /app/data/osm.sqlite > /tmp/sir-db-sha.txt
           .venv/bin/python ci/smoke_container.py
           docker stats --no-stream --format 'MEMORY={{.MemUsage}}' sir-beta-smoke
-          sha256sum -c /tmp/sir-db-sha.txt
+          docker exec sir-beta-smoke sha256sum /app/data/gtfs.sqlite /app/data/osm.sqlite | diff - /tmp/sir-db-sha.txt
           echo 'Image tested locally on included public runner; no registry push or deployment.'
