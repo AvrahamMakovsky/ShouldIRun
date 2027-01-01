@@ -17,7 +17,7 @@ CREATE VIRTUAL TABLE stop_geo USING rtree(id,min_lon,max_lon,min_lat,max_lat);
 CREATE TABLE trips(id INTEGER PRIMARY KEY,trip_key TEXT NOT NULL UNIQUE,route INTEGER NOT NULL,service INTEGER NOT NULL,headsign TEXT NOT NULL,direction TEXT NOT NULL,shape TEXT NOT NULL);
 CREATE TABLE invalid_trip(trip INTEGER PRIMARY KEY,reason TEXT NOT NULL);
 CREATE TABLE times(trip INTEGER NOT NULL,seq INTEGER NOT NULL,stop INTEGER NOT NULL,arr INTEGER NOT NULL,dep INTEGER NOT NULL,pick INTEGER NOT NULL,dropoff INTEGER NOT NULL);
-CREATE TABLE shapes(shape TEXT NOT NULL,seq INTEGER NOT NULL,lat REAL NOT NULL,lon REAL NOT NULL);
+CREATE TABLE shapes(shape TEXT NOT NULL,seq INTEGER NOT NULL,lat REAL NOT NULL,lon REAL NOT NULL,PRIMARY KEY(shape,seq)) WITHOUT ROWID;
 """
 INDICES = """
 CREATE INDEX stop_code ON stops(code);
@@ -26,7 +26,6 @@ CREATE INDEX trip_route ON trips(route,service);
 CREATE UNIQUE INDEX time_trip_seq ON times(trip,seq);
 CREATE INDEX time_origin ON times(stop,dep,trip);
 CREATE INDEX time_destination ON times(stop,trip,seq);
-CREATE UNIQUE INDEX shape_seq ON shapes(shape,seq);
 """
 FILES={'agency.txt','routes.txt','calendar.txt','stops.txt','translations.txt','trips.txt','stop_times.txt','shapes.txt'}
 def fold(s):
